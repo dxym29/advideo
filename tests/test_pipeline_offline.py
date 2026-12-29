@@ -30,6 +30,32 @@ from src.video_composer import SceneAsset, compose_promo_video
 
 
 class TestOfflinePipeline(unittest.TestCase):
+    def test_web_ui_template_and_image_upload_helper(self) -> None:
+        import base64
+        import io
+        from app import UI_HTML_PATH, _save_uploaded_scene_image
+        from src.config import PipelineConfig
+
+        self.assertTrue(UI_HTML_PATH.is_file())
+        html = UI_HTML_PATH.read_text(encoding="utf-8")
+        self.assertIn("synopsisInput", html)
+        self.assertIn("chapterInput", html)
+        self.assertIn("50s Recap", html)
+        self.assertIn("MMNOVELCOMIC.COM", html)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            cfg = PipelineConfig(output_dir=tmp_dir / "output", final_video_path=tmp_dir / "out.mp4")
+
+            buf = io.BytesIO()
+            Image.new("RGB", (512, 768), (25, 45, 95)).save(buf, format="PNG")
+            data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+            saved = _save_uploaded_scene_image(cfg, 1, data_url)
+            self.assertTrue(saved.is_file())
+            with Image.open(saved) as out_img:
+                self.assertEqual(out_img.size, (1080, 1920))
+
     def test_sample_input_txt_loads(self) -> None:
         novel = load_from_file(PROJECT_ROOT / "input.txt")
         self.assertGreater(len(novel.synopsis), 20)

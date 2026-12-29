@@ -1,6 +1,23 @@
-# မြန်မာဝတ္ထု 9:16 Promo Video အလိုအလျောက် ထုတ်လုပ်သည့် Tool (`advideo`)
+# မြန်မာဝတ္ထု 9:16 50s Recap Ad Studio (`advideo`)
 
-ဝတ္ထုတစ်ပုဒ်၏ **Synopsis (အကျဉ်းချုပ်)** နှင့် **Chapter 1 (အခန်း ၁)** ကို ထည့်ပေးလိုက်ရုံဖြင့် စက္ကန့် ၄၀ ဝန်းကျင်ရှိသော **9:16 Vertical (1080x1920, 30fps, H.264)** Promo Video (`output_promo.mp4`) ကို အခမဲ့ Tools များဖြင့် အလိုအလျောက် ဖန်တီးပေးမည့် Python Automation Tool ဖြစ်ပါသည်။
+ဝတ္ထုတစ်ပုဒ်၏ **Synopsis** နှင့် **Chapter 1** ကို **Web UI** ထဲ ထည့်ပေးလိုက်ရုံဖြင့် စက္ကန့် **၅၀** စာ Webnovel Recap Ad Script (**၁၀ စက္ကန့် × ၅ ခန်း**) နှင့် Anime/Manhwa Image Prompt ၅ ခု ထုတ်ပေးပြီး၊ သင်ကိုယ်တိုင် အပြင်မှာထုတ်ထားသော **ပုံ ၅ ပုံကို ပြန် Import လုပ်** ကာ **Final 9:16 Vertical (1080x1920, 30fps, H.264)** Recap Video (`output_promo.mp4`) ထုတ်လုပ်ပေးမည့် Tool ဖြစ်ပါသည်။
+
+---
+
+## Web UI အသုံးပြုနည်း (အဓိက နည်းလမ်း)
+
+```cmd
+cd /d C:\Users\User\.gemini\antigravity\scratch\advideo
+.venv\Scripts\activate.bat
+python app.py
+```
+
+Browser တွင် `http://127.0.0.1:8765` အလိုအလျောက် ပွင့်လာပါမည် —
+1. **Step 1**: **Synopsis** နှင့် **Chapter 1** Textbox နှစ်ခုတွင် စာသားထည့်ပြီး **50s Recap Script နဲ့ Prompt ၅ ခု ထုတ်မယ်** နှိပ်ပါ။
+2. **Step 2**: ထွက်လာသော Scene ၅ ခု (`0-10s`, `10-20s`, `20-30s`, `30-40s`, `40-50s`) ၏ Prompt ၅ ခုကို Copy ကူးပြီး အပြင်မှာ ပုံ ၅ ပုံထုတ်ပါ။ ပြီးလျှင် Scene တစ်ခုချင်းစီ (သို့) တစ်ခါတည်း ပုံ ၅ ပုံ ပြန် Import လုပ်ပေးပါ။
+3. **Step 3**: Voice (`shoon`, `thazin`, `ko-banyar`, `htet-myat`), Watermark (`MMNOVELCOMIC.COM`), BGM MP3 ရွေးပြီး **Final Recap Video ထုတ်မယ်** နှိပ်ပါ → `output_promo.mp4` ကို တိုက်ရိုက်ကြည့်ရှုပြီး Download ဆွဲနိုင်ပါသည်။
+
+*(CLI ဖြင့် အလိုအလျောက် Pollinations.ai ပုံဆွဲသည့် `python main.py` ကိုလည်း ဆက်လက်အသုံးပြုနိုင်ပါသည်။)*
 
 ---
 

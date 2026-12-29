@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Webnovel 50s Recap Ad Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e17;
+      --surface: #131826;
+      --surface-2: #1a2134;
+      --border: #29334d;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Pyidaungsu", "Noto Sans Myanmar", "Myanmar Text", "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at top right, #1b1636 0%, var(--bg) 48%);
+      color: var(--text);
+      line-height: 1.65;
+      min-height: 100vh;
+      padding: 28px 18px 80px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    header h1 span {
+      color: var(--accent);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .badge.ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .badge.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .step-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .step-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #dbe4ff;
+      margin-bottom: 6px;
+    }
+
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-family: inherit;
+      font-size: 0.93rem;
+      line-height: 1.6;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    .input-box {
+      min-height: 210px;
+      resize: vertical;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .field {
+      flex: 1;
+      min-width: 170px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { background: #232d46; }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .alert {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .alert.show { display: block; }
+    .alert.error {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+    .alert.success {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #bbf7d0;
+    }
+
+    /* Scene cards */
+    .scene-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .scene-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .scene-card { grid-template-columns: 1fr; }
+    }
+
+    .scene-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .scene-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(99, 102, 241, 0.2);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.45);
+    }
+
+    .scene-textarea {
+      min-height: 82px;
+      font-size: 0.9rem;
+      background: #101522;
+      margin-bottom: 12px;
+    }
+
+    .prompt-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .upload-slot {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      background: #0f1420;
+      aspect-ratio: 9 / 16;
+      max-width: 220px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .upload-slot:hover, .upload-slot.dragover {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.08);
+    }
+
+    .upload-slot img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .upload-slot .overlay-label {
+      position: relative;
+      z-index: 2;
+      padding: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .upload-slot.has-image .overlay-label {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0, 0, 0, 0.68);
+      color: #fff;
+      font-size: 0.76rem;
+      padding: 6px;
+    }
+
+    .upload-status {
+      margin-top: 6px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .upload-status.done { color: #86efac; }
+
+    /* Progress & Video Output */
+    .progress-wrap {
+      margin-top: 16px;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: #0f1420;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.35s ease;
+    }
+
+    .log-box {
+      margin-top: 10px;
+      background: #0b0e16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      max-height: 130px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    .video-result {
+      display: none;
+      margin-top: 20px;
+      text-align: center;
+    }
+    .video-result.show { display: block; }
+
+    .video-result video {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 9 / 16;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: #000;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    .video-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Webnovel <span>50s Recap Ad</span> Studio</h1>
+        <p class="subtitle">Synopsis + Chapter 1 ထည့် → 10s × 5 Script & Prompt ထုတ် → ပုံ ၅ ပုံ Import လုပ် → Final 9:16 Video ထုတ်</p>
+      </div>
+      <div class="badges" id="statusBadges">
+        <span class="badge" id="badgeKey">API Key: checking...</span>
+        <span class="badge" id="badgeFont">Font: checking...</span>
+        <span class="badge" id="badgeSpec">1080x1920 @ 30fps</span>
+      </div>
+    </header>
+
+    <!-- STEP 1: Synopsis & Chapter 1 -->
+    <section class="card">
+      <div class="step-header">
+        <div class="step-title">
+          <span class="step-num">1</span>
+          <span>Synopsis နဲ့ Chapter 1 ထည့်သွင်းရန်</span>
+        </div>
+        <span class="muted">Target: စက္ကန့် ၅၀ (၁၀ စက္ကန့် × ၅ ခန်း)</span>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="synopsisInput">Synopsis (ဝတ္ထုအကျဉ်းချုပ်)</label>
+          <textarea id="synopsisInput" class="input-box" placeholder="မြန်မာလို ရေးထားတဲ့ ဝတ္ထုအကျဉ်းချုပ်ကို ဒီမှာ paste လုပ်ပါ..."></textarea>
+        </div>
+        <div>
+          <label for="chapterInput">Chapter 1 (အခန်း ၁)</label>
+          <textarea id="chapterInput" class="input-box" placeholder="မြန်မာလို ရေးထားတဲ့ ပထမအခန်း (Chapter 1) ကို ဒီမှာ paste လုပ်ပါ..."></textarea>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="field" style="max-width: 280px;">
+          <label for="geminiModelSelect">Gemini Model</label>
+          <select id="geminiModelSelect">
+            <option value="auto">Auto Fallback (3.6 → 3.8 → 3.1-lite → 3.5-lite)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btnGenerateScript" type="button">
+          ✨ 50s Recap Script နဲ့ Prompt ၅ ခု ထုတ်မယ်
+        </button>
+      </div>
+
+      <div class="alert" id="step1Alert"></div>
+    </section>
+
+    <!-- STEP 2: 5-Scene Script + Prompts + Image Import -->
+    <section class="card" id="step2Section">
+      <div class="step-header">
+        <div class="step-title">
+          <span class="step-num">2</span>
+          <span>Scene ၅ ခု Script, Prompt Copy နဲ့ ပုံ ၅ ပုံ Import လုပ်ရန်</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btnCopyAllPrompts" type="button">📋 Prompt ၅ ခုလုံး Copy</button>
+          <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;">
+            🖼️ ပုံ ၅ ပုံ တစ်ခါတည်း ရွေးထည့်ရန်
+            <input type="file" id="bulkImageInput" accept="image/*" multiple hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom: 14px;">
+        <label for="titleInput">Recap Title / Hook (Optional)</label>
+        <input type="text" id="titleInput" placeholder="ဥပမာ - သွေးနီဓားဝိညာဉ်" />
+      </div>
+
+      <div class="scene-list" id="sceneList"></div>
+      <div class="alert" id="step2Alert"></div>
+    </section>
+
+    <!-- STEP 3: Render Final Recap Video -->
+    <section class="card">
+      <div class="step-header">
+        <div class="step-title">
+          <span class="step-num">3</span>
+          <span>Final 9:16 Recap Video ထုတ်လုပ်ရန်</span>
+        </div>
+        <span class="muted" id="readyCountLabel">ပုံထည့်ပြီး: 0 / 5</span>
+      </div>
+
+      <div class="controls-row" style="margin-top: 0;">
+        <div class="field">
+          <label for="ttsEngineSelect">TTS Engine</label>
+          <select id="ttsEngineSelect">
+            <option value="nara">Nara Mini v1 (Local ONNX)</option>
+            <option value="edge">edge-tts (Optional)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="voiceSelect">Voice (အသံ)</label>
+          <select id="voiceSelect"></select>
+        </div>
+        <div class="field">
+          <label for="watermarkInput">Watermark (အနီရောင်)</label>
+          <input type="text" id="watermarkInput" value="MMNOVELCOMIC.COM" />
+        </div>
+        <div class="field" style="max-width: 170px;">
+          <label for="videoEngineSelect">Video Engine</label>
+          <select id="videoEngineSelect">
+            <option value="auto">Auto</option>
+            <option value="ffmpeg">FFmpeg (Fast)</option>
+            <option value="moviepy">MoviePy</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="field">
+          <label for="naraDirInput">Nara Mini v1 Folder (Optional Override)</label>
+          <input type="text" id="naraDirInput" placeholder="Default: models/nara-mini-v1" />
+        </div>
+        <div class="field" style="max-width: 240px;">
+          <label for="bgmUploadInput">BGM MP3 (Optional)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label class="btn btn-secondary btn-sm" style="margin:0; flex:1; cursor:pointer;">
+              🎵 <span id="bgmLabel">MP3 ရွေးထည့်ရန်</span>
+              <input type="file" id="bgmUploadInput" accept="audio/mpeg,audio/mp3,audio/*" hidden />
+            </label>
+            <button class="btn btn-secondary btn-sm" id="btnClearBgm" type="button" title="Remove BGM">✕</button>
+          </div>
+        </div>
+        <div class="field" style="max-width: 120px;">
+          <label for="zoomInput">Zoom (Ken Burns)</label>
+          <input type="number" id="zoomInput" min="0" max="0.4" step="0.02" value="0.10" />
+        </div>
+        <button class="btn btn-accent" id="btnRenderVideo" type="button" style="min-width: 240px;">
+          🎬 Final Recap Video ထုတ်မယ်
+        </button>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div style="display:flex; justify-content:space-between; font-size:0.88rem;">
+          <span id="progressStep">Preparing...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+
+      <div class="alert" id="step3Alert"></div>
+
+      <div class="video-result" id="videoResult">
+        <h3 style="margin-bottom: 12px;">✅ Final Recap Video အဆင်သင့်ဖြစ်ပါပြီ</h3>
+        <video id="videoPlayer" controls playsinline></video>
+        <div class="video-actions">
+          <a class="btn btn-primary" id="btnDownloadVideo" href="/media/video?download=1" download="output_promo.mp4">
+            ⬇️ output_promo.mp4 Download ဆွဲမယ်
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TIME_LABELS = ["0s – 10s (Hook)", "10s – 20s (World & Struggle)", "20s – 30s (Inciting Incident)", "30s – 40s (Climax / Awakening)", "40s – 50s (Cliffhanger & CTA)"];
+
+    let state = {
+      config: null,
+      title: "",
+      scenes: Array.from({ length: 5 }, (_, i) => ({
+        scene_number: i + 1,
+        burmese_narration: "",
+        image_prompt: ""
+      })),
+      images: {}, // { "1": "/media/images/scene_1.jpg?t=..." }
+      pollTimer: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showAlert(elId, msg, type = "error") {
+      const el = $(elId);
+      el.textContent = msg;
+      el.className = `alert show ${type}`;
+    }
+
+    function clearAlert(elId) {
+      const el = $(elId);
+      el.className = "alert";
+      el.textContent = "";
+    }
+
+    function updateReadyCount() {
+      const count = [1, 2, 3, 4, 5].filter((i) => Boolean(state.images[String(i)])).length;
+      $("readyCountLabel").textContent = `ပုံထည့်ပြီး: ${count} / 5`;
+    }
+
+    function populateVoices() {
+      const engine = $("ttsEngineSelect").value;
+      const select = $("voiceSelect");
+      const voices = engine === "nara"
+        ? (state.config?.nara_voices || ["shoon", "thazin", "ko-banyar", "htet-myat"])
+        : (state.config?.edge_voices || ["my-MM-ThihaNeural", "my-MM-NilarNeural"]);
+      const current = select.value;
+      select.innerHTML = "";
+      voices.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        select.appendChild(opt);
+      });
+      if (voices.includes(current)) {
+        select.value = current;
+      } else if (state.config && voices.includes(state.config.tts_voice_default)) {
+        select.value = state.config.tts_voice_default;
+      }
+    }
+
+    function renderSceneCards() {
+      const container = $("sceneList");
+      container.innerHTML = "";
+
+      state.scenes.forEach((scene, idx) => {
+        const num = idx + 1;
+        const imgUrl = state.images[String(num)] || "";
+
+        const card = document.createElement("div");
+        card.className = "scene-card";
+
+        card.innerHTML = `
+          <div>
+            <div class="scene-meta">
+              <span class="scene-pill">Scene ${num} · ${TIME_LABELS[idx] || ""}</span>
+              <span class="muted">~10 seconds</span>
+            </div>
+            <label for="narr_${num}">မြန်မာ Recap စာသား (Narration & Subtitle)</label>
+            <textarea id="narr_${num}" class="scene-textarea" placeholder="Scene ${num} အတွက် စက္ကန့် ၁၀ စာ မြန်မာဇာတ်ကြောင်းပြော စာသား..."></textarea>
+
+            <div class="prompt-header">
+              <label for="prompt_${num}" style="margin:0;">Image Prompt (English · 9:16 Anime/Manhwa)</label>
+              <button class="btn btn-secondary btn-sm" type="button" id="copyBtn_${num}">📋 Copy Prompt</button>
+            </div>
+            <textarea id="prompt_${num}" class="scene-textarea" style="margin-bottom:0;" placeholder="English image prompt for Scene ${num}..."></textarea>
+          </div>
+
+          <div>
+            <div class="upload-slot ${imgUrl ? "has-image" : ""}" id="slot_${num}">
+              ${imgUrl ? `<img src="${imgUrl}" alt="Scene ${num}" />` : ""}
+              <div class="overlay-label">${imgUrl ? `Scene ${num} ပြောင်းရန် နှိပ်ပါ` : `<strong>+ Scene ${num} ပုံထည့်ရန်</strong><br/><span style="font-size:0.75rem;">Click or Drag & Drop<br/>(9:16 Recommended)</span>`}</div>
+              <input type="file" id="file_${num}" accept="image/*" hidden />
+            </div>
+            <div class="upload-status ${imgUrl ? "done" : ""}" id="imgStatus_${num}">
+              ${imgUrl ? `✅ Scene ${num} ပုံအဆင်သင့်` : `⏳ ပုံ မထည့်ရသေးပါ`}
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+
+        const narrEl = $(`narr_${num}`);
+        const promptEl = $(`prompt_${num}`);
+        narrEl.value = scene.burmese_narration || "";
+        promptEl.value = scene.image_prompt || "";
+
+        narrEl.addEventListener("input", () => { state.scenes[idx].burmese_narration = narrEl.value; });
+        promptEl.addEventListener("input", () => { state.scenes[idx].image_prompt = promptEl.value; });
+
+        $(`copyBtn_${num}`).addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(promptEl.value.trim());
+            const b = $(`copyBtn_${num}`);
+            b.textContent = "✅ Copied!";
+            setTimeout(() => { b.textContent = "📋 Copy Prompt"; }, 1400);
+          } catch {
+            promptEl.select();
+            document.execCommand("copy");
+          }
+        });
+
+        const slot = $(`slot_${num}`);
+        const fileInput = $(`file_${num}`);
+        slot.addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", () => {
+          if (fileInput.files && fileInput.files[0]) {
+            uploadSceneImage(num, fileInput.files[0]);
+          }
+        });
+        slot.addEventListener("dragover", (e) => { e.preventDefault(); slot.classList.add("dragover"); });
+        slot.addEventListener("dragleave", () => slot.classList.remove("dragover"));
+        slot.addEventListener("drop", (e) => {
+          e.preventDefault();
+          slot.classList.remove("dragover");
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            uploadSceneImage(num, e.dataTransfer.files[0]);
+          }
+        });
+      });
+
+      updateReadyCount();
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadSceneImage(sceneNum, file) {
+      clearAlert("step2Alert");
+      const statusEl = $(`imgStatus_${sceneNum}`);
+      if (statusEl) statusEl.textContent = "Uploading...";
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        const res = await fetch("/api/upload-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scene_number: sceneNum, data_url: dataUrl, filename: file.name })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Image upload failed");
+        state.images[String(sceneNum)] = data.url;
+        renderSceneCards();
+      } catch (err) {
+        showAlert("step2Alert", `Scene ${sceneNum} ပုံထည့်မရပါ: ${err.message}`, "error");
+        if (statusEl) statusEl.textContent = "❌ Upload error";
+      }
+    }
+
+    async function handleGenerateScript() {
+      clearAlert("step1Alert");
+      const synopsis = $("synopsisInput").value.trim();
+      const chapter_1 = $("chapterInput").value.trim();
+      const model = $("geminiModelSelect").value;
+
+      if (!synopsis || !chapter_1) {
+        showAlert("step1Alert", "Synopsis နဲ့ Chapter 1 နှစ်ခုစလုံး ထည့်ပေးပါ။", "error");
+        return;
+      }
+
+      const btn = $("btnGenerateScript");
+      btn.disabled = true;
+      btn.textContent = "⏳ 50s Recap Script ထုတ်နေပါသည်...";
+      try {
+        const res = await fetch("/api/generate-script", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ synopsis, chapter_1, model })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Script generation failed");
+
+        state.title = data.script.title || "";
+        state.scenes = data.script.scenes || [];
+        $("titleInput").value = state.title;
+        renderSceneCards();
+        showAlert("step1Alert", "✅ 50s Recap Script နဲ့ Prompt ၅ ခု ထွက်လာပါပြီ။ အောက်မှာ Prompt copy ကူးပြီး ပုံ ၅ ပုံ ပြန်ထည့်ပေးပါ။", "success");
+        $("step2Section").scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (err) {
+        showAlert("step1Alert", err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ 50s Recap Script နဲ့ Prompt ၅ ခု ထုတ်မယ်";
+      }
+    }
+
+    async function handleRenderVideo() {
+      clearAlert("step3Alert");
+      const missing = [1, 2, 3, 4, 5].filter((i) => !state.images[String(i)]);
+      if (missing.length > 0) {
+        showAlert("step3Alert", `Scene ${missing.join(", ")} အတွက် ပုံ မထည့်ရသေးပါ။ ပုံ ၅ ပုံလုံး အရင် import လုပ်ပေးပါ။`, "error");
+        return;
+      }
+
+      const payload = {
+        title: $("titleInput").value.trim() || "Webnovel Recap Ad",
+        scenes: state.scenes,
+        tts_engine: $("ttsEngineSelect").value,
+        voice: $("voiceSelect").value,
+        watermark: $("watermarkInput").value.trim() || "MMNOVELCOMIC.COM",
+        video_engine: $("videoEngineSelect").value,
+        nara_dir: $("naraDirInput").value.trim(),
+        zoom_strength: parseFloat($("zoomInput").value) || 0.10,
+        use_bgm: true
+      };
+
+      const btn = $("btnRenderVideo");
+      btn.disabled = true;
+      $("progressWrap").classList.add("show");
+      $("videoResult").classList.remove("show");
+      $("progressStep").textContent = "Starting render...";
+      $("progressPct").textContent = "5%";
+      $("progressFill").style.width = "5%";
+
+      try {
+        const res = await fetch("/api/render-video", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to start render");
+        startPolling();
+      } catch (err) {
+        btn.disabled = false;
+        showAlert("step3Alert", err.message, "error");
+      }
+    }
+
+    function startPolling() {
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch("/api/job-status");
+          const snap = await res.json();
+          $("progressStep").textContent = snap.step || "";
+          $("progressPct").textContent = `${snap.progress || 0}%`;
+          $("progressFill").style.width = `${snap.progress || 0}%`;
+          $("logBox").textContent = (snap.logs || []).join("\n");
+          $("logBox").scrollTop = $("logBox").scrollHeight;
+
+          if (snap.status === "done") {
+            clearInterval(state.pollTimer);
+            state.pollTimer = null;
+            $("btnRenderVideo").disabled = false;
+            showVideo(snap.video_url);
+            showAlert("step3Alert", `✅ Final Recap Video ထွက်ပါပြီ! (Duration: ${Number(snap.duration || 0).toFixed(1)}s, Rendered in ${Number(snap.elapsed || 0).toFixed(1)}s)`, "success");
+          } else if (snap.status === "error") {
+            clearInterval(state.pollTimer);
+            state.pollTimer = null;
+            $("btnRenderVideo").disabled = false;
+            showAlert("step3Alert", snap.error || "Render error", "error");
+          }
+        } catch {
+          // ignore transient poll hiccup
+        }
+      }, 1000);
+    }
+
+    function showVideo(url) {
+      if (!url) return;
+      const player = $("videoPlayer");
+      player.src = url;
+      $("btnDownloadVideo").href = "/media/video?download=1&t=" + Date.now();
+      $("videoResult").classList.add("show");
+    }
+
+    async function init() {
+      const res = await fetch("/api/config");
+      const cfg = await res.json();
+      state.config = cfg;
+
+      const keyBadge = $("badgeKey");
+      keyBadge.textContent = cfg.gemini_key_ready ? "GEMINI_API_KEY: Ready" : "GEMINI_API_KEY: Missing";
+      keyBadge.className = `badge ${cfg.gemini_key_ready ? "ok" : "warn"}`;
+
+      const fontBadge = $("badgeFont");
+      fontBadge.textContent = cfg.font_name ? `Font: ${cfg.font_name}` : "Font: System Default";
+      fontBadge.className = `badge ${cfg.font_name ? "ok" : ""}`;
+
+      $("badgeSpec").textContent = cfg.video_spec;
+
+      const modelSelect = $("geminiModelSelect");
+      (cfg.gemini_models || []).forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        modelSelect.appendChild(opt);
+      });
+
+      $("ttsEngineSelect").value = cfg.tts_engine_default || "nara";
+      populateVoices();
+      $("watermarkInput").value = cfg.watermark_default || "MMNOVELCOMIC.COM";
+      $("naraDirInput").value = cfg.nara_dir_default || "";
+      $("zoomInput").value = cfg.zoom_strength_default ?? 0.10;
+      $("bgmLabel").textContent = cfg.active_bgm_name || "MP3 ရွေးထည့်ရန်";
+
+      if (cfg.existing_script && Array.isArray(cfg.existing_script.scenes)) {
+        state.title = cfg.existing_script.title || "";
+        state.scenes = cfg.existing_script.scenes;
+        $("titleInput").value = state.title;
+      }
+      state.images = cfg.existing_images || {};
+      renderSceneCards();
+
+      if (cfg.existing_video_url) {
+        showVideo(cfg.existing_video_url);
+      }
+    }
+
+    $("btnGenerateScript").addEventListener("click", handleGenerateScript);
+    $("btnRenderVideo").addEventListener("click", handleRenderVideo);
+    $("ttsEngineSelect").addEventListener("change", populateVoices);
+
+    $("btnCopyAllPrompts").addEventListener("click", async () => {
+      const combined = state.scenes
+        .map((s, i) => `Scene ${i + 1} (${TIME_LABELS[i] || ""}):\n${(s.image_prompt || "").trim()}`)
+        .join("\n\n");
+      try {
+        await navigator.clipboard.writeText(combined);
+        showAlert("step2Alert", "✅ Prompt ၅ ခုလုံး Clipboard ထဲ Copy ကူးပြီးပါပြီ။", "success");
+      } catch {
+        showAlert("step2Alert", "Copy ကူးမရပါ — Scene တစ်ခုချင်းစီက Copy Prompt ခလုတ်ကို သုံးပါ။", "error");
+      }
+    });
+
+    $("bulkImageInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (!files.length) return;
+      for (let i = 0; i < Math.min(5, files.length); i++) {
+        await uploadSceneImage(i + 1, files[i]);
+      }
+      e.target.value = "";
+    });
+
+    $("bgmUploadInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        const res = await fetch("/api/upload-bgm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data_url: dataUrl, filename: file.name })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "BGM upload failed");
+        $("bgmLabel").textContent = data.name;
+      } catch (err) {
+        showAlert("step3Alert", `BGM ထည့်မရပါ: ${err.message}`, "error");
+      }
+      e.target.value = "";
+    });
+
+    $("btnClearBgm").addEventListener("click", async () => {
+      await fetch("/api/clear-bgm", { method: "POST" });
+      $("bgmLabel").textContent = "MP3 ရွေးထည့်ရန်";
+    });
+
+    init();
+  </script>
+</body>
+</html>
