@@ -16,11 +16,14 @@ import time
 from pathlib import Path
 
 from src.config import (
+    AVAILABLE_GEMINI_MODELS,
     AVAILABLE_TTS_VOICES,
     DEFAULT_BGM_VOLUME,
     DEFAULT_ZOOM_STRENGTH,
     PROJECT_ROOT,
     PipelineConfig,
+    normalize_gemini_model,
+    resolve_gemini_models,
 )
 from src.image_generator import generate_all_scene_images
 from src.input_loader import load_novel_input
@@ -62,6 +65,22 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=PROJECT_ROOT / "output_promo.mp4",
         help="ထွက်လာမည့် ဗီဒီယိုဖိုင်အမည် (Default: output_promo.mp4)",
+    )
+    parser.add_argument(
+        "-m",
+        "--model",
+        type=str,
+        default=None,
+        help=(
+            "သုံးမည့် Gemini model ရွေးရန် (Default fallback chain: "
+            + " -> ".join(AVAILABLE_GEMINI_MODELS)
+            + " | ဥပမာ: 3.6-flash, 3.8-flash, 3.1-flash-lite, 3.5-flash-lite)"
+        ),
+    )
+    parser.add_argument(
+        "--no-model-fallback",
+        action="store_true",
+        help="--model ဖြင့် ရွေးထားသော model တစ်ခုတည်းသာ သုံးပြီး အခြား model သို့ fallback မလုပ်ရန်",
     )
     parser.add_argument(
         "--voice",
@@ -145,6 +164,14 @@ def run_pipeline(args: argparse.Namespace) -> Path:
         overlay_engine=args.overlay_engine,
         video_engine=args.video_engine,
     )
+    if args.model:
+        normalized = normalize_gemini_model(args.model)
+        if args.no_model_fallback:
+            config.gemini_models = [normalized]
+        else:
+            config.gemini_models = resolve_gemini_models(preferred_model=normalized)
+        config.gemini_model = config.gemini_models[0]
+
     if args.voice:
         config.tts_voice = args.voice
     if args.rate:
@@ -173,11 +200,14 @@ def run_pipeline(args: argparse.Namespace) -> Path:
             f"chapter_1 ({len(novel_input.chapter_1)} chars)."
         )
 
-        print(f"\n[2/5] Generating 5-scene script & Anime/Manhwa prompts via Gemini ({config.gemini_model})...")
+        print(
+            f"\n[2/5] Generating 5-scene script & Anime/Manhwa prompts via Gemini "
+            f"({' -> '.join(config.gemini_models)})..."
+        )
         script = generate_promo_script(
             novel=novel_input,
             api_key=config.gemini_api_key,
-            model_name=config.gemini_model,
+            models=config.gemini_models,
             save_path=config.script_json_path,
         )
         print(f"  Title: {script.title}")

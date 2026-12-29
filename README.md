@@ -7,7 +7,7 @@
 ## ပါဝင်သော လုပ်ဆောင်ချက်များ
 
 1. **Input**: မြန်မာလိုရေးထားသော `synopsis` နှင့် `chapter_1` ကို `input.txt` ဖိုင်မှဖြစ်စေ၊ Terminal မှ တိုက်ရိုက်ဖြစ်စေ ထည့်သွင်းနိုင်ခြင်း။
-2. **AI Script & Prompt Generation**: `google-genai` SDK (`gemini-2.5-flash` Free Tier + JSON Structured Output) ဖြင့် ဇာတ်ဝင်ခန်း (Scene) ၅ ခုစာ မြန်မာဇာတ်ကြောင်းပြော စာသား (`burmese_narration`) နှင့် Anime/Manhwa Fantasy အင်္ဂလိပ်ပုံဖော်စာသား (`image_prompt` — စာသားမပါ) ထုတ်ပေးခြင်း။
+2. **AI Script & Prompt Generation**: `google-genai` SDK + JSON Structured Output ဖြင့် `gemini-3.6-flash`, `gemini-3.8-flash`, `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` model များကို အလိုအလျောက် Fallback စနစ်ဖြင့် သုံး၍ ဇာတ်ဝင်ခန်း (Scene) ၅ ခုစာ မြန်မာဇာတ်ကြောင်းပြော စာသား (`burmese_narration`) နှင့် Anime/Manhwa Fantasy အင်္ဂလိပ်ပုံဖော်စာသား (`image_prompt` — စာသားမပါ) ထုတ်ပေးခြင်း။
 3. **AI Artwork Generation**: Pollinations.ai အခမဲ့ API (`model=flux`, `1080x1920`, `nologo=true`) ဖြင့် 9:16 ပုံ ၅ ပုံကို အလိုအလျောက် Download ဆွဲသိမ်းပေးခြင်း။
 4. **မြန်မာအသံထွက် (TTS)**: အခမဲ့ `edge-tts` (`my-MM-ThihaNeural` သို့မဟုတ် `my-MM-NilarNeural`) ဖြင့် MP3 အသံဖိုင် ၅ ခု ထုတ်ပေးပြီး အသံတစ်ခုစီ၏ အချိန်အတိအကျ (duration) ကို တိုင်းတာပေးခြင်း။
 5. **မြန်မာစာတန်းထိုးနှင့် Watermark**: မြန်မာစာ မပျက်စေရန် MoviePy `TextClip` မသုံးဘဲ **Playwright (HTML/CSS)** (သို့မဟုတ် `Pillow + raqm`) ဖြင့် `NotoSansMyanmar-Bold.ttf` / `Pyidaungsu` ဖောင့်သုံး၍ အကြည်ရောင် `1080x1920` PNG စာတန်းထိုးနှင့် အောက်ခြေ အနီရောင် Watermark (`MMNOVELCOMIC.COM`) ထုတ်ပေးခြင်း။
@@ -44,30 +44,26 @@ playwright install chromium
 
 ---
 
-## ၂။ `GEMINI_API_KEY` ထည့်သွင်းနည်း
+## ၂။ `GEMINI_API_KEY` (Windows Environment Variable) နှင့် Models
 
-1. [Google AI Studio (API Keys)](https://aistudio.google.com/apikey) သို့ ဝင်ရောက်ပြီး အခမဲ့ **Create API key** နှိပ်၍ API Key ကို ကူးယူပါ။
-2. Project folder ထဲရှိ `.env.example` ဖိုင်ကို `.env` အမည်ဖြင့် ကူးယူ (Copy) ပါ။
-3. `.env` ဖိုင်ကို ဖွင့်ပြီး သင့် API Key ကို အောက်ပါအတိုင်း ထည့်သွင်းသိမ်းဆည်းပါ —
+Tool သည် **Windows Environment Variable (`GEMINI_API_KEY`)** ထဲတွင် ထည့်ထားပြီးသား API Key ကို ဦးစားပေး အလိုအလျောက် ဖတ်သုံးပါသည်။ ထို့ကြောင့် Windows Environment Variable ထည့်ထားပြီးသားဆိုပါက `.env` ဖိုင် ထပ်ဆောက်ရန် မလိုအပ်ပါ။
 
-```env
-GEMINI_API_KEY=AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-GEMINI_MODEL=gemini-2.5-flash
-TTS_VOICE=my-MM-ThihaNeural
-WATERMARK_TEXT=MMNOVELCOMIC.COM
-```
+မထည့်ရသေးပါက —
+1. [Google AI Studio (API Keys)](https://aistudio.google.com/apikey) မှ အခမဲ့ API Key ရယူပါ။
+2. Windows System/User Environment Variables တွင် `GEMINI_API_KEY` အမည်ဖြင့် သိမ်းဆည်းပါ (သို့မဟုတ် PowerShell တွင် အောက်ပါအတိုင်း အမြဲတမ်း သိမ်းနိုင်သည်) —
 
-*(သို့မဟုတ်)* Terminal တွင် Environment Variable အဖြစ် တိုက်ရိုက်သတ်မှတ်နိုင်ပါသည် —
-
-**Windows (PowerShell):**
 ```powershell
-$env:GEMINI_API_KEY="AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+setx GEMINI_API_KEY "AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 ```
 
-**macOS / Linux:**
-```bash
-export GEMINI_API_KEY="AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-```
+*(ထည့်ပြီးနောက် Terminal အသစ်ပြန်ဖွင့်ပါ။ `.env` ဖိုင်ကိုလည်း Optional fallback အဖြစ် သုံးနိုင်ပါသည်။)*
+
+### အသုံးပြုထားသော Gemini Models (Auto-Fallback Chain)
+Default အနေဖြင့် အောက်ပါ ၄ မျိုးကို အစဉ်လိုက် စမ်းသုံးပြီး Quota ပြည့်လျှင် / မရလျှင် နောက် Model သို့ အလိုအလျောက် ပြောင်းသုံးပေးပါသည် —
+1. `gemini-3.6-flash`
+2. `gemini-3.8-flash`
+3. `gemini-3.1-flash-lite`
+4. `gemini-3.5-flash-lite`
 
 ---
 
@@ -107,6 +103,13 @@ Project folder ထဲတွင် `bgm.mp3` အမည်ဖြင့် တီ�
 ## ၄။ အသုံးဝင်သော CLI Options များ
 
 ```bash
+# စိတ်ကြိုက် Gemini Model ရွေးသုံးရန် (3.6-flash, 3.8-flash, 3.1-flash-lite, 3.5-flash-lite)
+python main.py --model gemini-3.8-flash
+python main.py --model 3.5-flash-lite
+
+# ရွေးထားသော model တစ်ခုတည်းသာ သုံးရန် (fallback မလုပ်ဘဲ)
+python main.py --model 3.1-flash-lite --no-model-fallback
+
 # မိန်းကလေးအသံ (Nilar) ဖြင့် ထုတ်လုပ်ရန်
 python main.py --voice my-MM-NilarNeural
 

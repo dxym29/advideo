@@ -8,7 +8,13 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from src.config import DEFAULT_GEMINI_MODEL, SCENE_COUNT
+from src.config import (
+    AVAILABLE_GEMINI_MODELS,
+    DEFAULT_GEMINI_MODEL,
+    SCENE_COUNT,
+    normalize_gemini_model,
+    resolve_gemini_api_key,
+)
 from src.input_loader import NovelInput
 
 
@@ -96,20 +102,31 @@ def _sanitize_image_prompt(prompt: str) -> str:
 
 def generate_promo_script(
     novel: NovelInput,
-    api_key: str,
-    model_name: str = DEFAULT_GEMINI_MODEL,
+    api_key: str | None = None,
+    model_name: str | None = DEFAULT_GEMINI_MODEL,
+    models: list[str] | None = None,
     save_path: Path | None = None,
 ) -> PromoScript:
-    """Call Gemini API (google-genai SDK) with JSON structured output to create 5 scenes."""
-    if not api_key:
+    """Call Gemini API (google-genai SDK) with JSON structured output and automatic model fallback."""
+    resolved_key = (api_key or "").strip() or resolve_gemini_api_key()
+    if not resolved_key:
         raise ValueError(
-            "GEMINI_API_KEY မတွေ့ပါ။ .env ဖိုင်ထဲတွင် GEMINI_API_KEY=... ထည့်ပါ (သို့မဟုတ် environment variable သတ်မှတ်ပါ)။"
+            "Windows Environment Variable ထဲတွင် GEMINI_API_KEY မတွေ့ပါ။ "
+            "System/User Environment Variables တွင် GEMINI_API_KEY ထည့်ထားကြောင်း စစ်ဆေးပါ။"
         )
+
+    candidate_models: list[str] = []
+    if models:
+        candidate_models = [normalize_gemini_model(m) for m in models if m.strip()]
+    elif model_name:
+        candidate_models = [normalize_gemini_model(model_name)]
+    else:
+        candidate_models = list(AVAILABLE_GEMINI_MODELS)
 
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=resolved_key)
 
     user_prompt = (
         "အောက်ပါ ဝတ္ထုအကျဉ်းချုပ် (Synopsis) နှင့် အခန်း (၁) (Chapter 1) ကို အခြေခံ၍ "
@@ -119,16 +136,36 @@ def generate_promo_script(
         f"=== CHAPTER 1 ===\n{novel.chapter_1}\n"
     )
 
-    response = client.models.generate_content(
-        model=model_name,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
-            response_schema=PromoScript,
-            temperature=0.8,
-        ),
-    )
+    response = None
+    used_model = candidate_models[0]
+    errors: list[str] = []
+
+    for idx, current_model in enumerate(candidate_models, start=1):
+        try:
+            print(f"  Trying Gemini model [{idx}/{len(candidate_models)}]: {current_model}...")
+            response = client.models.generate_content(
+                model=current_model,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    response_mime_type="application/json",
+                    response_schema=PromoScript,
+                    temperature=0.8,
+                ),
+            )
+            used_model = current_model
+            break
+        except Exception as exc:
+            errors.append(f"{current_model}: {exc}")
+            if idx < len(candidate_models):
+                print(f"  Model '{current_model}' failed ({exc}). Falling back to next model...")
+
+    if response is None:
+        raise RuntimeError(
+            "Gemini models အားလုံး ခေါ်ယူရာတွင် မအောင်မြင်ပါ:\n  - " + "\n  - ".join(errors)
+        )
+
+    print(f"  Script generated successfully with model: {used_model}")
 
     script: PromoScript | None = None
     if getattr(response, "parsed", None) is not None:

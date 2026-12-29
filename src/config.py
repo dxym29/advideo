@@ -10,15 +10,39 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Load environment variables from .env if present
-load_dotenv(PROJECT_ROOT / ".env")
+# Optional fallback: load .env WITHOUT overriding existing Windows/OS environment variables
+load_dotenv(PROJECT_ROOT / ".env", override=False)
 
 VIDEO_WIDTH = 1080
 VIDEO_HEIGHT = 1920
 VIDEO_FPS = 30
 SCENE_COUNT = 5
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+AVAILABLE_GEMINI_MODELS = (
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+)
+GEMINI_MODEL_ALIASES: dict[str, str] = {
+    "3.6-flash": "gemini-3.6-flash",
+    "3.6 flash": "gemini-3.6-flash",
+    "gemini-3.6-flash": "gemini-3.6-flash",
+    "3.8-flash": "gemini-3.8-flash",
+    "3.8 flash": "gemini-3.8-flash",
+    "gemini-3.8-flash": "gemini-3.8-flash",
+    "3.1-flash-lite": "gemini-3.1-flash-lite",
+    "3.1-flashlite": "gemini-3.1-flash-lite",
+    "3.1 flash lite": "gemini-3.1-flash-lite",
+    "3.1 flashlite": "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite": "gemini-3.1-flash-lite",
+    "3.5-flash-lite": "gemini-3.5-flash-lite",
+    "3.5-flashlite": "gemini-3.5-flash-lite",
+    "3.5 flash lite": "gemini-3.5-flash-lite",
+    "3.5 flashlite": "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite": "gemini-3.5-flash-lite",
+}
+DEFAULT_GEMINI_MODEL = AVAILABLE_GEMINI_MODELS[0]
 DEFAULT_TTS_VOICE = "my-MM-ThihaNeural"
 AVAILABLE_TTS_VOICES = ("my-MM-ThihaNeural", "my-MM-NilarNeural")
 DEFAULT_TTS_RATE = "+0%"
@@ -27,6 +51,51 @@ DEFAULT_BGM_VOLUME = 0.14
 DEFAULT_ZOOM_STRENGTH = 0.10  # 1.00x -> 1.10x gentle Ken Burns zoom-in
 
 POLLINATIONS_BASE_URL = "https://image.pollinations.ai/prompt"
+
+
+def normalize_gemini_model(model_name: str) -> str:
+    """Normalize shorthand model names (e.g. '3.8-flash', '3.5 flashlite') to full Gemini API IDs."""
+    cleaned = model_name.strip()
+    return GEMINI_MODEL_ALIASES.get(cleaned.lower(), cleaned)
+
+
+def resolve_gemini_api_key() -> str:
+    """Read Gemini API key from Windows/OS environment variables first (GEMINI_API_KEY / GOOGLE_API_KEY)."""
+    for env_name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        val = os.environ.get(env_name, "").strip()
+        if val and val.lower() != "your_gemini_api_key_here":
+            return val
+    return ""
+
+
+def resolve_gemini_models(preferred_model: str | None = None) -> list[str]:
+    """Build ordered Gemini model list with automatic fallback across the configured Flash/Flash-Lite models."""
+    ordered: list[str] = []
+
+    if preferred_model:
+        ordered.append(normalize_gemini_model(preferred_model))
+
+    env_models = os.environ.get("GEMINI_MODELS", "").strip()
+    if env_models:
+        for item in env_models.split(","):
+            if item.strip():
+                ordered.append(normalize_gemini_model(item))
+
+    env_single = os.environ.get("GEMINI_MODEL", "").strip()
+    if env_single:
+        ordered.append(normalize_gemini_model(env_single))
+
+    for default_m in AVAILABLE_GEMINI_MODELS:
+        ordered.append(default_m)
+
+    # Deduplicate while preserving priority order
+    seen: set[str] = set()
+    unique: list[str] = []
+    for m in ordered:
+        if m not in seen:
+            seen.add(m)
+            unique.append(m)
+    return unique
 
 
 @dataclass
@@ -39,8 +108,9 @@ class PipelineConfig:
     bgm_path: Path = PROJECT_ROOT / "bgm.mp3"
     fonts_dir: Path = PROJECT_ROOT / "fonts"
 
-    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", "").strip())
-    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip())
+    gemini_api_key: str = field(default_factory=resolve_gemini_api_key)
+    gemini_model: str = field(default_factory=lambda: resolve_gemini_models()[0])
+    gemini_models: list[str] = field(default_factory=resolve_gemini_models)
 
     tts_voice: str = field(default_factory=lambda: os.getenv("TTS_VOICE", DEFAULT_TTS_VOICE).strip())
     tts_rate: str = field(default_factory=lambda: os.getenv("TTS_RATE", DEFAULT_TTS_RATE).strip())

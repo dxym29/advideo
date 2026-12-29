@@ -11,7 +11,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from pydantic import ValidationError
 
-from src.config import PROJECT_ROOT, discover_myanmar_font
+from src.config import (
+    AVAILABLE_GEMINI_MODELS,
+    PROJECT_ROOT,
+    discover_myanmar_font,
+    normalize_gemini_model,
+    resolve_gemini_api_key,
+    resolve_gemini_models,
+)
 from src.image_generator import build_pollinations_url, _normalize_image_bytes
 from src.input_loader import load_from_file, parse_input_text
 from src.overlay_renderer import build_overlay_html
@@ -36,6 +43,20 @@ class TestOfflinePipeline(unittest.TestCase):
         parsed2 = parse_input_text(divider_text)
         self.assertEqual(parsed2.synopsis, "My synopsis")
         self.assertEqual(parsed2.chapter_1, "My chapter one")
+
+    def test_gemini_model_aliases_and_windows_env_resolution(self) -> None:
+        self.assertEqual(normalize_gemini_model("3.6 flash"), "gemini-3.6-flash")
+        self.assertEqual(normalize_gemini_model("3.8-flash"), "gemini-3.8-flash")
+        self.assertEqual(normalize_gemini_model("3.1 flash lite"), "gemini-3.1-flash-lite")
+        self.assertEqual(normalize_gemini_model("3.5 flashlite"), "gemini-3.5-flash-lite")
+
+        chain = resolve_gemini_models(preferred_model="3.8 flash")
+        self.assertEqual(chain[0], "gemini-3.8-flash")
+        for m in AVAILABLE_GEMINI_MODELS:
+            self.assertIn(m, chain)
+
+        # Verify env resolution reads GEMINI_API_KEY without printing it
+        self.assertIsInstance(resolve_gemini_api_key(), str)
 
     def test_script_schema_and_sanitizers(self) -> None:
         scenes = [
