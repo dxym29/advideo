@@ -13,9 +13,11 @@ from pydantic import ValidationError
 
 from src.config import (
     AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_NARA_VOICES,
     PROJECT_ROOT,
     discover_myanmar_font,
     normalize_gemini_model,
+    normalize_nara_voice,
     resolve_gemini_api_key,
     resolve_gemini_models,
 )
@@ -23,7 +25,7 @@ from src.image_generator import build_pollinations_url, _normalize_image_bytes
 from src.input_loader import load_from_file, parse_input_text
 from src.overlay_renderer import build_overlay_html
 from src.script_generator import PromoScript, Scene, _sanitize_image_prompt, _sanitize_narration
-from src.tts_generator import measure_audio_duration
+from src.tts_generator import build_nara_command, generate_all_scene_audio, measure_audio_duration
 from src.video_composer import SceneAsset, compose_promo_video
 
 
@@ -57,6 +59,61 @@ class TestOfflinePipeline(unittest.TestCase):
 
         # Verify env resolution reads GEMINI_API_KEY without printing it
         self.assertIsInstance(resolve_gemini_api_key(), str)
+
+    def test_nara_mini_v1_voice_normalization_and_local_runner(self) -> None:
+        self.assertEqual(normalize_nara_voice("shoon"), "shoon")
+        self.assertEqual(normalize_nara_voice("ko banyar"), "ko-banyar")
+        self.assertEqual(normalize_nara_voice("Htet Myat"), "htet-myat")
+        self.assertEqual(set(AVAILABLE_NARA_VOICES), {"shoon", "thazin", "ko-banyar", "htet-myat"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            fake_nara = tmp_dir / "nara-mini-v1"
+            fake_nara.mkdir()
+            # Create a lightweight mock synthesize.py that writes a real 24kHz 1.2s WAV
+            (fake_nara / "synthesize.py").write_text(
+                "import argparse, wave, struct\n"
+                "p = argparse.ArgumentParser()\n"
+                "p.add_argument('--voice', required=True)\n"
+                "p.add_argument('--text', required=True)\n"
+                "p.add_argument('--output', required=True)\n"
+                "p.add_argument('--threads', type=int, default=None)\n"
+                "a = p.parse_args()\n"
+                "with wave.open(a.output, 'wb') as wf:\n"
+                "    wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)\n"
+                "    wf.writeframes(struct.pack('<' + 'h'*28800, *([0]*28800)))\n",
+                encoding="utf-8",
+            )
+
+            cmd = build_nara_command(
+                nara_dir=fake_nara,
+                text="မင်္ဂလာပါ",
+                output_wav=tmp_dir / "sample.wav",
+                voice="ko banyar",
+                threads=4,
+            )
+            self.assertIn("--voice", cmd)
+            self.assertIn("ko-banyar", cmd)
+            self.assertIn("--threads", cmd)
+
+            scenes = [
+                Scene(
+                    scene_number=1,
+                    burmese_narration="သွေးနီဓားဝိညာဉ် နိုးထလာပြီ။",
+                    image_prompt="Anime fantasy warrior glowing sword, no text",
+                )
+            ]
+            out_audio = generate_all_scene_audio(
+                scenes=scenes,
+                output_dir=tmp_dir / "audio",
+                voice="ko-banyar",
+                engine="nara",
+                nara_model_dir=fake_nara,
+                nara_threads=2,
+            )
+            self.assertEqual(len(out_audio), 1)
+            self.assertTrue(out_audio[0].audio_path.is_file())
+            self.assertAlmostEqual(out_audio[0].duration, 1.2, delta=0.01)
 
     def test_script_schema_and_sanitizers(self) -> None:
         scenes = [

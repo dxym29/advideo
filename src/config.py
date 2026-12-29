@@ -43,14 +43,38 @@ GEMINI_MODEL_ALIASES: dict[str, str] = {
     "gemini-3.5-flash-lite": "gemini-3.5-flash-lite",
 }
 DEFAULT_GEMINI_MODEL = AVAILABLE_GEMINI_MODELS[0]
-DEFAULT_TTS_VOICE = "my-MM-ThihaNeural"
-AVAILABLE_TTS_VOICES = ("my-MM-ThihaNeural", "my-MM-NilarNeural")
+
+DEFAULT_TTS_ENGINE = "nara"  # "nara" (YeeNyunn/nara-mini-v1 local ONNX) | "edge" (edge-tts)
+NARA_HF_REPO_ID = "YeeNyunn/nara-mini-v1"
+AVAILABLE_NARA_VOICES = ("shoon", "thazin", "ko-banyar", "htet-myat")
+NARA_VOICE_ALIASES: dict[str, str] = {
+    "shoon": "shoon",
+    "thazin": "thazin",
+    "ko-banyar": "ko-banyar",
+    "ko banyar": "ko-banyar",
+    "kobanyar": "ko-banyar",
+    "htet-myat": "htet-myat",
+    "htet myat": "htet-myat",
+    "htetmyat": "htet-myat",
+}
+DEFAULT_NARA_VOICE = "shoon"
+
+AVAILABLE_EDGE_VOICES = ("my-MM-ThihaNeural", "my-MM-NilarNeural")
+DEFAULT_EDGE_VOICE = "my-MM-ThihaNeural"
+AVAILABLE_TTS_VOICES = AVAILABLE_NARA_VOICES + AVAILABLE_EDGE_VOICES
+DEFAULT_TTS_VOICE = DEFAULT_NARA_VOICE
 DEFAULT_TTS_RATE = "+0%"
 DEFAULT_WATERMARK_TEXT = "MMNOVELCOMIC.COM"
 DEFAULT_BGM_VOLUME = 0.14
 DEFAULT_ZOOM_STRENGTH = 0.10  # 1.00x -> 1.10x gentle Ken Burns zoom-in
 
 POLLINATIONS_BASE_URL = "https://image.pollinations.ai/prompt"
+
+
+def normalize_nara_voice(voice_name: str) -> str:
+    """Normalize Nara Mini v1 voice aliases (e.g. 'ko banyar' -> 'ko-banyar')."""
+    cleaned = voice_name.strip()
+    return NARA_VOICE_ALIASES.get(cleaned.lower(), cleaned)
 
 
 def normalize_gemini_model(model_name: str) -> str:
@@ -112,8 +136,13 @@ class PipelineConfig:
     gemini_model: str = field(default_factory=lambda: resolve_gemini_models()[0])
     gemini_models: list[str] = field(default_factory=resolve_gemini_models)
 
+    tts_engine: str = field(default_factory=lambda: os.getenv("TTS_ENGINE", DEFAULT_TTS_ENGINE).strip().lower())
     tts_voice: str = field(default_factory=lambda: os.getenv("TTS_VOICE", DEFAULT_TTS_VOICE).strip())
     tts_rate: str = field(default_factory=lambda: os.getenv("TTS_RATE", DEFAULT_TTS_RATE).strip())
+    nara_model_dir: Path = field(
+        default_factory=lambda: Path(os.getenv("NARA_MODEL_DIR", str(PROJECT_ROOT / "models" / "nara-mini-v1")))
+    )
+    nara_threads: int | None = None
 
     watermark_text: str = field(
         default_factory=lambda: os.getenv("WATERMARK_TEXT", DEFAULT_WATERMARK_TEXT).strip()

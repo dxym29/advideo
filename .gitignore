@@ -1,5 +1,7 @@
-# Output & generated media
+# Output, downloaded models & generated media
 output/
+models/
+nara-mini-v1/
 *.mp4
 *.mp3
 *.wav

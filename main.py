@@ -4,7 +4,7 @@
 Usage:
     python main.py                        # Read from input.txt and generate output_promo.mp4
     python main.py --interactive          # Enter synopsis & chapter_1 directly in terminal
-    python main.py --voice my-MM-NilarNeural
+    python main.py --voice ko-banyar      # Use Nara Mini v1 voice (shoon, thazin, ko-banyar, htet-myat)
     python main.py --from-script output/script.json
 """
 
@@ -16,8 +16,9 @@ import time
 from pathlib import Path
 
 from src.config import (
+    AVAILABLE_EDGE_VOICES,
     AVAILABLE_GEMINI_MODELS,
-    AVAILABLE_TTS_VOICES,
+    AVAILABLE_NARA_VOICES,
     DEFAULT_BGM_VOLUME,
     DEFAULT_ZOOM_STRENGTH,
     PROJECT_ROOT,
@@ -83,17 +84,39 @@ def parse_args() -> argparse.Namespace:
         help="--model ဖြင့် ရွေးထားသော model တစ်ခုတည်းသာ သုံးပြီး အခြား model သို့ fallback မလုပ်ရန်",
     )
     parser.add_argument(
+        "--tts-engine",
+        choices=["nara", "edge"],
+        default=None,
+        help="မြန်မာ TTS engine ရွေးရန် (Default: nara = YeeNyunn/nara-mini-v1 | fallback: edge)",
+    )
+    parser.add_argument(
         "--voice",
         type=str,
-        choices=list(AVAILABLE_TTS_VOICES),
         default=None,
-        help="မြန်မာ TTS အသံရွေးချယ်ရန် (my-MM-ThihaNeural သို့မဟုတ် my-MM-NilarNeural)",
+        help=(
+            "မြန်မာ TTS အသံရွေးချယ်ရန် — Nara Mini v1: "
+            + ", ".join(AVAILABLE_NARA_VOICES)
+            + " | edge-tts: "
+            + ", ".join(AVAILABLE_EDGE_VOICES)
+        ),
+    )
+    parser.add_argument(
+        "--nara-dir",
+        type=Path,
+        default=None,
+        help="Nara Mini v1 model folder လမ်းကြောင်း (Default: models/nara-mini-v1)",
+    )
+    parser.add_argument(
+        "--nara-threads",
+        type=int,
+        default=None,
+        help="Nara Mini v1 ONNX CPU thread အရေအတွက် (Optional)",
     )
     parser.add_argument(
         "--rate",
         type=str,
         default=None,
-        help="စကားပြောနှုန်း ချိန်ညှိရန် (ဥပမာ +0%%, +5%%, -5%%)",
+        help="edge-tts အတွက် စကားပြောနှုန်း ချိန်ညှိရန် (ဥပမာ +0%%, +5%%, -5%%)",
     )
     parser.add_argument(
         "--bgm",
@@ -172,8 +195,14 @@ def run_pipeline(args: argparse.Namespace) -> Path:
             config.gemini_models = resolve_gemini_models(preferred_model=normalized)
         config.gemini_model = config.gemini_models[0]
 
+    if args.tts_engine:
+        config.tts_engine = args.tts_engine
     if args.voice:
         config.tts_voice = args.voice
+    if args.nara_dir:
+        config.nara_model_dir = args.nara_dir
+    if args.nara_threads is not None:
+        config.nara_threads = args.nara_threads
     if args.rate:
         config.tts_rate = args.rate
     if args.watermark:
@@ -232,13 +261,16 @@ def run_pipeline(args: argparse.Namespace) -> Path:
             height=config.height,
         )
 
-    # Step 4: Burmese TTS (edge-tts) + exact duration measurement
-    print(f"\n[4/5] Generating Burmese TTS audio ({config.tts_voice})...")
+    # Step 4: Burmese TTS (Nara Mini v1 default / optional edge-tts) + exact duration measurement
+    print(f"\n[4/5] Generating Burmese TTS audio (engine={config.tts_engine}, voice={config.tts_voice})...")
     audio_items = generate_all_scene_audio(
         scenes=script.scenes,
         output_dir=config.audio_dir,
         voice=config.tts_voice,
         rate=config.tts_rate,
+        engine=config.tts_engine,
+        nara_model_dir=config.nara_model_dir,
+        nara_threads=config.nara_threads,
     )
 
     # Step 5: Transparent PNG Burmese subtitles + Red Watermark
