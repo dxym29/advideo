@@ -1,0 +1,172 @@
+"""Generate 5-scene Burmese narration & Anime/Manhwa image prompts via Google Gemini."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+from src.config import DEFAULT_GEMINI_MODEL, SCENE_COUNT
+from src.input_loader import NovelInput
+
+
+class Scene(BaseModel):
+    """Single promo video scene with Burmese narration and English image prompt."""
+
+    scene_number: int = Field(
+        ...,
+        ge=1,
+        le=SCENE_COUNT,
+        description="Sequential scene number from 1 to 5.",
+    )
+    burmese_narration: str = Field(
+        ...,
+        min_length=5,
+        description=(
+            "Captivating spoken Burmese narration for this scene (~7-8 seconds when spoken aloud). "
+            "Plain Myanmar Unicode text only, no markdown, no emojis, no speaker labels."
+        ),
+    )
+    image_prompt: str = Field(
+        ...,
+        min_length=15,
+        description=(
+            "Detailed English visual prompt in Anime/Manhwa Fantasy style for a vertical 9:16 portrait scene. "
+            "Must contain NO text, NO letters, NO logos, NO speech bubbles, and NO watermarks."
+        ),
+    )
+
+
+class PromoScript(BaseModel):
+    """Structured 5-scene promo video script returned by Gemini."""
+
+    title: str = Field(
+        ...,
+        min_length=1,
+        description="Short catchy Burmese title or hook for this novel promo.",
+    )
+    scenes: list[Scene] = Field(
+        ...,
+        min_length=SCENE_COUNT,
+        max_length=SCENE_COUNT,
+        description="Exactly 5 sequential scenes forming a ~40-second viral novel promo.",
+    )
+
+
+SYSTEM_INSTRUCTION = """You are an expert Burmese webnovel promo scriptwriter and Anime/Manhwa visual art director.
+
+Your task is to turn a Burmese novel's Synopsis and Chapter 1 into an irresistible 5-scene vertical 9:16 short promo video script (for TikTok / Facebook Reels / YouTube Shorts) with a total spoken duration of approximately 40 seconds.
+
+Follow these strict rules:
+1. Exactly 5 scenes (`scene_number` 1 through 5):
+   - Scene 1 (Hook): Immediate dramatic hook that grabs attention in the first 3 seconds.
+   - Scene 2 (World & Struggle): Introduce the protagonist's hardship, curse, humiliation, or mystery.
+   - Scene 3 (Inciting Incident): The turning point / betrayal / encounter from Chapter 1.
+   - Scene 4 (Awakening / Power / Tension): The epic climax moment or hidden power awakening.
+   - Scene 5 (Cliffhanger & Call-to-Action): Thrilling unresolved question inviting viewers to read the full novel.
+2. `burmese_narration`:
+   - Write natural, emotionally engaging spoken Burmese (Unicode, never Zawgyi).
+   - Target total duration across all 5 scenes: ~38 to 42 seconds (roughly 7 to 8.5 seconds per scene, about 18-30 Burmese words / 1-2 punchy sentences per scene).
+   - Output clean spoken text ONLY: NO quotes around stage directions, NO asterisks, NO hashtags, NO emojis, NO "Scene 1:" prefixes.
+3. `image_prompt`:
+   - Write in rich, vivid English.
+   - Style: high-budget Anime / Korean Manhwa Fantasy webtoon key visual (cinematic dramatic lighting, rich atmospheric effects, sharp cel-shaded & painterly details, dynamic camera angle, vertical 9:16 portrait composition).
+   - Maintain visual consistency for the main character's appearance (hair, outfit, aura) across all 5 scenes.
+   - CRITICAL: Explicitly ensure the scene contains NO text, NO typography, NO letters, NO numbers, NO speech bubbles, NO UI, and NO watermarks.
+"""
+
+
+def _sanitize_narration(text: str) -> str:
+    """Strip markdown artifacts or stray whitespace from Burmese narration."""
+    cleaned = re.sub(r"[*_`#]+", "", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+def _sanitize_image_prompt(prompt: str) -> str:
+    """Ensure English image prompt is clean and enforces no-text constraints."""
+    cleaned = re.sub(r"\s+", " ", prompt).strip().rstrip(",")
+    lower = cleaned.lower()
+    if "no text" not in lower:
+        cleaned = f"{cleaned}, no text, no letters, no watermark, no logo, no speech bubbles"
+    return cleaned
+
+
+def generate_promo_script(
+    novel: NovelInput,
+    api_key: str,
+    model_name: str = DEFAULT_GEMINI_MODEL,
+    save_path: Path | None = None,
+) -> PromoScript:
+    """Call Gemini API (google-genai SDK) with JSON structured output to create 5 scenes."""
+    if not api_key:
+        raise ValueError(
+            "GEMINI_API_KEY မတွေ့ပါ။ .env ဖိုင်ထဲတွင် GEMINI_API_KEY=... ထည့်ပါ (သို့မဟုတ် environment variable သတ်မှတ်ပါ)။"
+        )
+
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key)
+
+    user_prompt = (
+        "အောက်ပါ ဝတ္ထုအကျဉ်းချုပ် (Synopsis) နှင့် အခန်း (၁) (Chapter 1) ကို အခြေခံ၍ "
+        "စက္ကန့် ၄၀ ဝန်းကျင်ကြာမည့် ဇာတ်ဝင်ခန်း (Scene) ၅ ခုပါ 9:16 Promo Video Script နှင့် "
+        "Anime/Manhwa Fantasy Image Prompts များကို JSON ပုံစံဖြင့် ဖန်တီးပေးပါ။\n\n"
+        f"=== SYNOPSIS ===\n{novel.synopsis}\n\n"
+        f"=== CHAPTER 1 ===\n{novel.chapter_1}\n"
+    )
+
+    response = client.models.generate_content(
+        model=model_name,
+        contents=user_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_INSTRUCTION,
+            response_mime_type="application/json",
+            response_schema=PromoScript,
+            temperature=0.8,
+        ),
+    )
+
+    script: PromoScript | None = None
+    if getattr(response, "parsed", None) is not None:
+        parsed = response.parsed
+        if isinstance(parsed, PromoScript):
+            script = parsed
+        else:
+            script = PromoScript.model_validate(parsed)
+    elif getattr(response, "text", None):
+        script = PromoScript.model_validate_json(response.text)
+
+    if script is None:
+        raise RuntimeError("Gemini API returned an empty response. Please try again.")
+
+    # Normalize ordering and sanitize outputs
+    scenes_sorted = sorted(script.scenes, key=lambda s: s.scene_number)
+    normalized_scenes = [
+        Scene(
+            scene_number=idx,
+            burmese_narration=_sanitize_narration(scene.burmese_narration),
+            image_prompt=_sanitize_image_prompt(scene.image_prompt),
+        )
+        for idx, scene in enumerate(scenes_sorted, start=1)
+    ]
+    script = PromoScript(title=script.title.strip(), scenes=normalized_scenes)
+
+    if save_path is not None:
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        save_path.write_text(
+            json.dumps(script.model_dump(), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    return script
+
+
+def load_promo_script(script_path: Path) -> PromoScript:
+    """Load an already-generated script.json file."""
+    if not script_path.is_file():
+        raise FileNotFoundError(f"Script JSON not found: {script_path}")
+    return PromoScript.model_validate_json(script_path.read_text(encoding="utf-8"))

@@ -1,0 +1,200 @@
+"""Offline unit and integration tests for the Burmese Novel Promo Video pipeline."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from pydantic import ValidationError
+
+from src.config import PROJECT_ROOT, discover_myanmar_font
+from src.image_generator import build_pollinations_url, _normalize_image_bytes
+from src.input_loader import load_from_file, parse_input_text
+from src.overlay_renderer import build_overlay_html
+from src.script_generator import PromoScript, Scene, _sanitize_image_prompt, _sanitize_narration
+from src.tts_generator import measure_audio_duration
+from src.video_composer import SceneAsset, compose_promo_video
+
+
+class TestOfflinePipeline(unittest.TestCase):
+    def test_sample_input_txt_loads(self) -> None:
+        novel = load_from_file(PROJECT_ROOT / "input.txt")
+        self.assertGreater(len(novel.synopsis), 20)
+        self.assertGreater(len(novel.chapter_1), 20)
+
+    def test_parse_variants(self) -> None:
+        burmese_text = "အကျဉ်းချုပ်:\nအကျဉ်းချုပ်စာသား\n\nအခန်း (၁):\nအခန်းတစ်စာသား"
+        parsed = parse_input_text(burmese_text)
+        self.assertEqual(parsed.synopsis, "အကျဉ်းချုပ်စာသား")
+        self.assertEqual(parsed.chapter_1, "အခန်းတစ်စာသား")
+
+        divider_text = "My synopsis\n---\nMy chapter one"
+        parsed2 = parse_input_text(divider_text)
+        self.assertEqual(parsed2.synopsis, "My synopsis")
+        self.assertEqual(parsed2.chapter_1, "My chapter one")
+
+    def test_script_schema_and_sanitizers(self) -> None:
+        scenes = [
+            Scene(
+                scene_number=i,
+                burmese_narration=f"မြန်မာဇာတ်ကြောင်းပြော အခန်း {i} ဖြစ်ပါတယ်။",
+                image_prompt=f"Anime manhwa dark fantasy hero standing under crimson moon, scene {i}",
+            )
+            for i in range(1, 6)
+        ]
+        script = PromoScript(title="သွေးနီဓားဝိညာဉ်", scenes=scenes)
+        self.assertEqual(len(script.scenes), 5)
+
+        with self.assertRaises(ValidationError):
+            PromoScript(title="Invalid", scenes=scenes[:4])
+
+        self.assertEqual(_sanitize_narration("**မင်းခန့်**  နိုးထလာပြီ"), "မင်းခန့် နိုးထလာပြီ")
+        sanitized_prompt = _sanitize_image_prompt("Dark fantasy warrior in rain")
+        self.assertIn("no text", sanitized_prompt.lower())
+
+    def test_pollinations_url_format_and_image_normalization(self) -> None:
+        url = build_pollinations_url("anime fantasy warrior, glowing sword")
+        self.assertTrue(url.startswith("https://image.pollinations.ai/prompt/"))
+        self.assertTrue(url.endswith("?width=1080&height=1920&model=flux&nologo=true"))
+        self.assertNotIn(" ", url)
+
+        import io
+
+        buf = io.BytesIO()
+        Image.new("RGB", (600, 800), (40, 20, 80)).save(buf, format="PNG")
+        normalized = _normalize_image_bytes(buf.getvalue(), 1080, 1920)
+        self.assertEqual(normalized.size, (1080, 1920))
+        self.assertEqual(normalized.mode, "RGB")
+
+    def test_overlay_html_contains_burmese_and_red_watermark(self) -> None:
+        font = discover_myanmar_font()
+        html_doc = build_overlay_html(
+            subtitle_text="သွေးနီဓားဝိညာဉ် နိုးထလာပြီ။",
+            watermark_text="MMNOVELCOMIC.COM",
+            font_path=font,
+        )
+        self.assertIn("သွေးနီဓားဝိညာဉ် နိုးထလာပြီ။", html_doc)
+        self.assertIn("MMNOVELCOMIC.COM", html_doc)
+        self.assertIn("#FF1E2D", html_doc)
+        if font is not None:
+            self.assertIn("@font-face", html_doc)
+
+    def test_ffmpeg_video_composition_with_bgm(self) -> None:
+        ffmpeg = shutil.which("ffmpeg")
+        ffprobe = shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("ffmpeg/ffprobe not available in test environment")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            assets: list[SceneAsset] = []
+
+            for i in range(1, 6):
+                img_path = tmp_dir / f"scene_{i}.jpg"
+                ov_path = tmp_dir / f"scene_{i}.png"
+                aud_path = tmp_dir / f"scene_{i}.mp3"
+
+                # Create 1080x1920 artwork
+                img = Image.new("RGB", (1080, 1920), (20 * i, 30, 70 + 20 * i))
+                draw = ImageDraw.Draw(img)
+                draw.ellipse((240, 420, 840, 1020), fill=(220, 60, 80))
+                img.save(img_path, format="JPEG")
+
+                # Create transparent 1080x1920 RGBA overlay
+                ov = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+                ov_draw = ImageDraw.Draw(ov)
+                ov_draw.rounded_rectangle((64, 1460, 1016, 1680), radius=24, fill=(10, 12, 22, 180))
+                ov_draw.rectangle((340, 1800, 740, 1840), fill=(255, 30, 45, 255))
+                ov.save(ov_path, format="PNG")
+
+                # Generate 1.0s synthetic MP3 audio
+                subprocess.run(
+                    [
+                        ffmpeg,
+                        "-y",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        f"sine=frequency={300 + i * 50}:duration=1.0",
+                        "-c:a",
+                        "libmp3lame",
+                        "-q:a",
+                        "5",
+                        str(aud_path),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+                dur = measure_audio_duration(aud_path)
+                self.assertAlmostEqual(dur, 1.0, delta=0.15)
+                assets.append(
+                    SceneAsset(
+                        scene_number=i,
+                        image_path=img_path,
+                        overlay_path=ov_path,
+                        audio_path=aud_path,
+                        duration=dur,
+                    )
+                )
+
+            # Generate 2.0s synthetic BGM MP3 (tests looping across 5.0s total video)
+            bgm_path = tmp_dir / "bgm.mp3"
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=180:duration=2.0",
+                    "-c:a",
+                    "libmp3lame",
+                    "-q:a",
+                    "5",
+                    str(bgm_path),
+                ],
+                check=True,
+                capture_output=True,
+            )
+
+            out_mp4 = tmp_dir / "output_promo.mp4"
+            compose_promo_video(
+                assets=assets,
+                output_path=out_mp4,
+                bgm_path=bgm_path,
+                engine="ffmpeg",
+            )
+
+            self.assertTrue(out_mp4.is_file())
+            self.assertGreater(out_mp4.stat().st_size, 10_000)
+
+            probe = subprocess.run(
+                [
+                    ffprobe,
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "v:0",
+                    "-show_entries",
+                    "stream=codec_name,width,height,r_frame_rate",
+                    "-of",
+                    "csv=p=0",
+                    str(out_mp4),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            codec, width, height, fps = probe.stdout.strip().split(",")
+            self.assertEqual(codec, "h264")
+            self.assertEqual(int(width), 1080)
+            self.assertEqual(int(height), 1920)
+            self.assertEqual(fps, "30/1")
+
+
+if __name__ == "__main__":
+    unittest.main()
