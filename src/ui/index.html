@@ -544,15 +544,19 @@
           <label for="naraDirInput">Nara Mini v1 Folder (Optional Override)</label>
           <input type="text" id="naraDirInput" placeholder="Default: models/nara-mini-v1" />
         </div>
-        <div class="field" style="max-width: 240px;">
-          <label for="bgmUploadInput">BGM MP3 (Optional)</label>
+        <div class="field" style="max-width: 280px;">
+          <label for="bgmUploadInput">BGM (Auto Cinematic / Custom MP3)</label>
           <div style="display:flex; gap:8px; align-items:center;">
             <label class="btn btn-secondary btn-sm" style="margin:0; flex:1; cursor:pointer;">
-              🎵 <span id="bgmLabel">MP3 ရွေးထည့်ရန်</span>
+              🎵 <span id="bgmLabel">Auto Cinematic BGM (Built-in)</span>
               <input type="file" id="bgmUploadInput" accept="audio/mpeg,audio/mp3,audio/*" hidden />
             </label>
-            <button class="btn btn-secondary btn-sm" id="btnClearBgm" type="button" title="Remove BGM">✕</button>
+            <button class="btn btn-secondary btn-sm" id="btnClearBgm" type="button" title="Reset to Auto BGM">↺</button>
           </div>
+          <label style="display:flex; align-items:center; gap:6px; margin-top:6px; font-weight:400; color:var(--muted); cursor:pointer;">
+            <input type="checkbox" id="useBgmCheck" checked />
+            <span>နောက်ခံတီးလုံး အော်တို ထည့်မယ်</span>
+          </label>
         </div>
         <div class="field" style="max-width: 120px;">
           <label for="zoomInput">Zoom (Ken Burns)</label>
@@ -810,7 +814,7 @@
         video_engine: $("videoEngineSelect").value,
         nara_dir: $("naraDirInput").value.trim(),
         zoom_strength: parseFloat($("zoomInput").value) || 0.10,
-        use_bgm: true
+        use_bgm: $("useBgmCheck").checked
       };
 
       const btn = $("btnRenderVideo");
@@ -902,7 +906,7 @@
       $("watermarkInput").value = cfg.watermark_default || "MMNOVELCOMIC.COM";
       $("naraDirInput").value = cfg.nara_dir_default || "";
       $("zoomInput").value = cfg.zoom_strength_default ?? 0.10;
-      $("bgmLabel").textContent = cfg.active_bgm_name || "MP3 ရွေးထည့်ရန်";
+      $("bgmLabel").textContent = cfg.active_bgm_name || "Auto Cinematic BGM (Built-in)";
 
       if (cfg.existing_script && Array.isArray(cfg.existing_script.scenes)) {
         state.title = cfg.existing_script.title || "";
@@ -963,7 +967,7 @@
 
     $("btnClearBgm").addEventListener("click", async () => {
       await fetch("/api/clear-bgm", { method: "POST" });
-      $("bgmLabel").textContent = "MP3 ရွေးထည့်ရန်";
+      $("bgmLabel").textContent = "Auto Cinematic BGM (Built-in)";
     });
 
     init();

@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 
+from src.bgm_generator import ensure_default_bgm
 from src.config import (
     AVAILABLE_EDGE_VOICES,
     AVAILABLE_GEMINI_MODELS,
@@ -302,7 +303,9 @@ def run_pipeline(args: argparse.Namespace) -> Path:
     if bgm_file:
         print(f"  Found background music: {bgm_file}")
     else:
-        print("  No bgm.mp3 found — exporting with narration audio only.")
+        print("  No custom bgm.mp3 found — auto-generating cinematic ambient BGM...")
+        bgm_file = ensure_default_bgm(config.output_dir)
+        print(f"  Auto BGM ready -> {bgm_file}")
 
     final_video = compose_promo_video(
         assets=assets,

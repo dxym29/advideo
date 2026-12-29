@@ -52,6 +52,7 @@ from src.config import (
     resolve_gemini_api_key,
     resolve_gemini_models,
 )
+from src.bgm_generator import ensure_default_bgm
 from src.input_loader import NovelInput
 from src.overlay_renderer import render_all_overlays
 from src.script_generator import PromoScript, Scene, generate_promo_script, load_promo_script
@@ -170,12 +171,14 @@ def _save_uploaded_scene_image(config: PipelineConfig, scene_number: int, data_u
     return target_path
 
 
-def _find_active_bgm(config: PipelineConfig) -> Path | None:
+def _find_active_bgm(config: PipelineConfig, allow_auto: bool = False) -> Path | None:
     uploaded = config.output_dir / UPLOADED_BGM_NAME
     if uploaded.is_file():
         return uploaded
     if config.bgm_path.is_file():
         return config.bgm_path
+    if allow_auto:
+        return ensure_default_bgm(config.output_dir)
     return None
 
 
@@ -294,7 +297,7 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
             for sc, img_path, ov_path, aud in zip(script.scenes, image_paths, overlay_paths, audio_items)
         ]
 
-        bgm_file = _find_active_bgm(config) if use_bgm else None
+        bgm_file = _find_active_bgm(config, allow_auto=True) if use_bgm else None
         bgm_note = f" + BGM ({bgm_file.name})" if bgm_file else ""
         RENDER_STATE.update(
             f"Final Recap Video ပေါင်းစပ်နေပါသည် (1080x1920, 30fps, H.264{bgm_note})...",
@@ -457,7 +460,7 @@ def _build_handler(config: PipelineConfig):
                         "watermark_default": config.watermark_text or DEFAULT_WATERMARK_TEXT,
                         "bgm_volume_default": config.bgm_volume,
                         "zoom_strength_default": config.zoom_strength,
-                        "active_bgm_name": active_bgm.name if active_bgm else "",
+                        "active_bgm_name": active_bgm.name if active_bgm else "Auto Cinematic BGM (Built-in)",
                         "font_name": font_path.name if font_path else "",
                         "video_spec": f"{VIDEO_WIDTH}x{VIDEO_HEIGHT} @ {VIDEO_FPS}fps",
                         "existing_script": existing_script,

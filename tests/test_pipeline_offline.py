@@ -30,6 +30,17 @@ from src.video_composer import SceneAsset, compose_promo_video
 
 
 class TestOfflinePipeline(unittest.TestCase):
+    def test_auto_bgm_generator(self) -> None:
+        from src.bgm_generator import ensure_default_bgm
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            bgm_file = ensure_default_bgm(tmp_dir, duration_sec=3.0)
+            self.assertTrue(bgm_file.is_file())
+            self.assertGreater(bgm_file.stat().st_size, 10_000)
+            dur = measure_audio_duration(bgm_file)
+            self.assertAlmostEqual(dur, 3.0, delta=0.2)
+
     def test_web_ui_template_and_image_upload_helper(self) -> None:
         import base64
         import io
