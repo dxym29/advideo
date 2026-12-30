@@ -31,8 +31,9 @@ class Scene(BaseModel):
         ...,
         min_length=5,
         description=(
-            "Captivating spoken Burmese recap narration for this scene (~9-11 seconds when spoken aloud). "
-            "Plain Myanmar Unicode text only, no markdown, no emojis, no speaker labels."
+            "Captivating spoken Burmese narration told in FIRST-PERSON protagonist POV "
+            "(matching the protagonist's gender/tone, e.g. ကျွန်တော် / ကျွန်မ / ငါ), "
+            "~9-11 seconds when spoken aloud. Plain Myanmar Unicode text only, no markdown, no emojis, no speaker labels."
         ),
     )
     image_prompt: str = Field(
@@ -65,15 +66,20 @@ SYSTEM_INSTRUCTION = """You are an expert Burmese webnovel promo scriptwriter an
 
 Your task is to turn a Burmese novel's Synopsis and Chapter 1 into an irresistible 5-scene vertical 9:16 webnovel recap ad video script (for TikTok / Facebook Reels / YouTube Shorts) with a total spoken duration of approximately 50 seconds (5 scenes × ~10 seconds each).
 
+CRITICAL VOICE & PERSPECTIVE RULE:
+- Write EVERY scene's `burmese_narration` strictly in **FIRST-PERSON PROTAGONIST POV** (ဇာတ်လိုက်ကိုယ်တိုင် ပြန်ပြောနေသည့် ပုံစံ).
+- Choose the natural Burmese first-person pronoun that best matches the protagonist's gender, age, and story tone (e.g., `ကျွန်တော်`, `ကျွန်မ`, or intense/fantasy `ငါ`). Stay 100% consistent across all 5 scenes.
+- NEVER switch to third-person narrator voice (do NOT say the protagonist's own name as a narrator describing someone else unless they introduce themselves naturally, e.g. "ကျွန်တော်ဟာ ..."). Make the viewer feel like the protagonist is speaking directly to them from inside the story.
+
 Follow these strict rules:
-1. Exactly 5 scenes (`scene_number` 1 through 5, each ~10 seconds long):
-   - Scene 1 (0-10s | Hook): Immediate dramatic hook that grabs attention in the first 3 seconds and sets the stakes.
-   - Scene 2 (10-20s | World & Struggle): Introduce the protagonist's hardship, curse, humiliation, or dark setting.
-   - Scene 3 (20-30s | Inciting Incident): The turning point, betrayal, or shocking encounter from Chapter 1.
-   - Scene 4 (30-40s | Awakening / Climax): The epic power awakening, twist, or intense confrontation moment.
-   - Scene 5 (40-50s | Cliffhanger & Call-to-Action): Thrilling unresolved question inviting viewers to read the full novel.
+1. Exactly 5 scenes (`scene_number` 1 through 5, each ~10 seconds long, all in protagonist's 1st-person POV):
+   - Scene 1 (0-10s | Hook): Immediate dramatic first-person hook grabbing attention in the first 3 seconds ("လူတိုင်းက ငါ့ကို... လို့ ထင်ခဲ့ကြတယ်" / shocking moment I experienced).
+   - Scene 2 (10-20s | My World & Struggle): I describe my humiliation, curse, secret, or dark reality in first person.
+   - Scene 3 (20-30s | The Turning Point / Betrayal): The shocking betrayal, accident, or fateful encounter from Chapter 1 as I lived through it.
+   - Scene 4 (30-40s | My Awakening / Climax): The epic moment my hidden power awakens or the truth hits me — raw emotion and tension.
+   - Scene 5 (40-50s | Cliffhanger & Call-to-Action): A chilling unresolved question spoken by me directly to the viewers, inviting them to read what happens next in my story.
 2. `burmese_narration`:
-   - Write natural, emotionally engaging spoken Burmese recap narration (Unicode, never Zawgyi).
+   - Write natural, emotionally engaging spoken Burmese in Unicode (never Zawgyi).
    - Target total duration across all 5 scenes: ~48 to 52 seconds (roughly 9.5 to 10.5 seconds per scene, about 24-38 Burmese words / 2 punchy sentences per scene).
    - Output clean spoken text ONLY: NO quotes around stage directions, NO asterisks, NO hashtags, NO emojis, NO "Scene 1:" prefixes.
 3. `image_prompt`:
@@ -130,6 +136,7 @@ def generate_promo_script(
 
     user_prompt = (
         "အောက်ပါ ဝတ္ထုအကျဉ်းချုပ် (Synopsis) နှင့် အခန်း (၁) (Chapter 1) ကို အခြေခံ၍ "
+        "**ဇာတ်လိုက်ကိုယ်တိုင် ပြန်ပြောပြနေသည့် First-Person POV ပုံစံ** (ဥပမာ - ကျွန်တော် / ကျွန်မ / ငါ၊ ဇာတ်လိုက်နဲ့ ကိုက်ညီသော အသုံးအနှုန်းတစ်မျိုးတည်းကို ၅ ခန်းလုံး တစ်သမတ်တည်းသုံးပါ) ဖြင့် "
         "စက္ကန့် ၅၀ စာ Webnovel Ad Recap Script (၁၀ စက္ကန့်စီ ၅ ပိုင်း / Scene ၅ ခု) နှင့် "
         "Anime/Manhwa Fantasy Image Prompt ၅ ခုကို JSON ပုံစံဖြင့် ဖန်တီးပေးပါ။\n\n"
         f"=== SYNOPSIS ===\n{novel.synopsis}\n\n"
