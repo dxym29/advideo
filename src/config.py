@@ -65,6 +65,7 @@ AVAILABLE_TTS_VOICES = AVAILABLE_NARA_VOICES + AVAILABLE_EDGE_VOICES
 DEFAULT_TTS_VOICE = DEFAULT_NARA_VOICE
 DEFAULT_TTS_RATE = "+0%"
 DEFAULT_WATERMARK_TEXT = "MMNOVELCOMIC.COM"
+DEFAULT_TOP_BANNER_TEXT = "အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ"
 DEFAULT_BGM_VOLUME = 0.14
 DEFAULT_ZOOM_STRENGTH = 0.10  # 1.00x -> 1.10x gentle Ken Burns zoom-in
 
@@ -147,6 +148,7 @@ class PipelineConfig:
     watermark_text: str = field(
         default_factory=lambda: os.getenv("WATERMARK_TEXT", DEFAULT_WATERMARK_TEXT).strip()
     )
+    top_banner_text: str = ""
     font_path: Path | None = None
 
     width: int = VIDEO_WIDTH

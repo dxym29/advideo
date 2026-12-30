@@ -21,6 +21,7 @@ from src.config import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_NARA_VOICES,
     DEFAULT_BGM_VOLUME,
+    DEFAULT_TOP_BANNER_TEXT,
     DEFAULT_ZOOM_STRENGTH,
     PROJECT_ROOT,
     PipelineConfig,
@@ -138,6 +139,11 @@ def parse_args() -> argparse.Namespace:
         help="အောက်ခြေ အနီရောင် Watermark စာသား (Default: MMNOVELCOMIC.COM)",
     )
     parser.add_argument(
+        "--free-banner",
+        action="store_true",
+        help=f'အပေါ်နားမှာ "{DEFAULT_TOP_BANNER_TEXT}" စာတန်းထည့်ရန်',
+    )
+    parser.add_argument(
         "--font",
         type=Path,
         default=None,
@@ -208,6 +214,8 @@ def run_pipeline(args: argparse.Namespace) -> Path:
         config.tts_rate = args.rate
     if args.watermark:
         config.watermark_text = args.watermark
+    if args.free_banner:
+        config.top_banner_text = DEFAULT_TOP_BANNER_TEXT
 
     config.ensure_dirs()
 
@@ -285,6 +293,7 @@ def run_pipeline(args: argparse.Namespace) -> Path:
         engine=config.overlay_engine,
         width=config.width,
         height=config.height,
+        top_banner_text=config.top_banner_text,
     )
 
     # Step 6: Ken Burns Zoom + Overlay + TTS + Optional BGM -> output_promo.mp4

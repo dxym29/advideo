@@ -567,6 +567,13 @@
         </button>
       </div>
 
+      <div class="controls-row" style="margin-top: 12px;">
+        <label style="display:flex; align-items:center; gap:9px; margin:0; padding:10px 14px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); cursor:pointer; font-weight:600; color:#fde68a;">
+          <input type="checkbox" id="showTopBannerCheck" style="width:18px; height:18px; accent-color:var(--accent); cursor:pointer;" />
+          <span>အပေါ်နားမှာ <strong style="color:#fff;">"အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ"</strong> စာတန်းထည့်မယ်</span>
+        </label>
+      </div>
+
       <div class="progress-wrap" id="progressWrap">
         <div style="display:flex; justify-content:space-between; font-size:0.88rem;">
           <span id="progressStep">Preparing...</span>
@@ -811,6 +818,8 @@
         tts_engine: $("ttsEngineSelect").value,
         voice: $("voiceSelect").value,
         watermark: $("watermarkInput").value.trim() || "MMNOVELCOMIC.COM",
+        show_top_banner: $("showTopBannerCheck").checked,
+        top_banner_text: state.config?.top_banner_default || "အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ",
         video_engine: $("videoEngineSelect").value,
         nara_dir: $("naraDirInput").value.trim(),
         zoom_strength: parseFloat($("zoomInput").value) || 0.10,

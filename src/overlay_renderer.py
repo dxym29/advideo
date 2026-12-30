@@ -55,10 +55,21 @@ def build_overlay_html(
     font_path: Path | None = None,
     width: int = VIDEO_WIDTH,
     height: int = VIDEO_HEIGHT,
+    top_banner_text: str = "",
 ) -> str:
-    """Build a transparent 1080x1920 HTML/CSS layout with Burmese subtitle and red watermark."""
+    """Build a transparent 1080x1920 HTML/CSS layout with optional top banner, Burmese subtitle, and red watermark."""
     escaped_sub = html.escape(subtitle_text.strip())
     escaped_wm = html.escape(watermark_text.strip())
+    clean_banner = top_banner_text.strip()
+    banner_html = ""
+    if clean_banner:
+        escaped_banner = html.escape(clean_banner)
+        banner_html = (
+            '<div class="top-vignette"></div>'
+            '<div class="top-banner-wrap">'
+            f'<div class="top-banner">{escaped_banner}</div>'
+            "</div>"
+        )
     font_face_css = _build_font_face_css(font_path)
 
     # Adjust font size slightly for longer narration lines so it always fits comfortably
@@ -88,6 +99,46 @@ def build_overlay_html(
       overflow: hidden;
       position: relative;
       -webkit-font-smoothing: antialiased;
+    }}
+
+    /* Optional top promo banner */
+    .top-vignette {{
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 300px;
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.58) 0%,
+        rgba(0, 0, 0, 0.0) 100%
+      );
+    }}
+
+    .top-banner-wrap {{
+      position: absolute;
+      left: 48px;
+      right: 48px;
+      top: 96px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }}
+
+    .top-banner {{
+      display: inline-block;
+      padding: 18px 38px 22px 38px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.94) 0%, rgba(153, 27, 27, 0.94) 100%);
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 0 22px rgba(239, 68, 68, 0.45);
+      font-family: 'LocalMyanmarFont', 'Noto Sans Myanmar', 'Pyidaungsu', 'Myanmar Text', sans-serif;
+      font-size: 40px;
+      font-weight: 800;
+      line-height: 1.45;
+      color: #FFFFFF;
+      text-align: center;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
     }}
 
     /* Subtle bottom gradient vignette so white subtitle and red watermark always pop */
@@ -160,6 +211,7 @@ def build_overlay_html(
   </style>
 </head>
 <body>
+  {banner_html}
   <div class="bottom-vignette"></div>
   <div class="subtitle-wrap">
     <div class="subtitle-box">
@@ -199,6 +251,7 @@ def _render_overlays_playwright(
     font_path: Path | None,
     width: int,
     height: int,
+    top_banner_text: str = "",
 ) -> list[Path]:
     """Render all scene overlays using a single Playwright headless Chromium session."""
     from playwright.sync_api import sync_playwright
@@ -218,6 +271,7 @@ def _render_overlays_playwright(
                     font_path=font_path,
                     width=width,
                     height=height,
+                    top_banner_text=top_banner_text,
                 )
                 page.set_content(html_content, wait_until="load")
                 page.evaluate("() => document.fonts.ready")
@@ -272,6 +326,7 @@ def _render_overlays_pillow_raqm(
     font_path: Path | None,
     width: int,
     height: int,
+    top_banner_text: str = "",
 ) -> list[Path]:
     """Render transparent 1080x1920 PNG overlays using Pillow with libraqm shaping."""
     if not features.check("raqm"):
@@ -293,6 +348,32 @@ def _render_overlays_pillow_raqm(
         out_path = output_dir / f"scene_{scene.scene_number}.png"
         canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(canvas)
+
+        clean_banner = top_banner_text.strip()
+        if clean_banner:
+            banner_font = ImageFont.truetype(str(font_path), 40, layout_engine=ImageFont.Layout.RAQM)
+            b_bbox = draw.textbbox((0, 0), clean_banner, font=banner_font, language="my")
+            b_w = b_bbox[2] - b_bbox[0]
+            b_h = b_bbox[3] - b_bbox[1]
+            b_pad_x, b_pad_y = 38, 22
+            bx1 = (width - b_w) // 2 - b_pad_x
+            bx2 = (width + b_w) // 2 + b_pad_x
+            by1 = 96
+            by2 = by1 + b_h + 2 * b_pad_y
+            draw.rounded_rectangle(
+                [(bx1, by1), (bx2, by2)],
+                radius=999,
+                fill=(200, 32, 32, 238),
+                outline=(255, 255, 255, 220),
+                width=3,
+            )
+            draw.text(
+                ((width - b_w) // 2, by1 + b_pad_y - b_bbox[1]),
+                clean_banner,
+                font=banner_font,
+                fill=(255, 255, 255, 255),
+                language="my",
+            )
 
         char_count = len(scene.burmese_narration)
         sub_size = 38 if char_count > 160 else (42 if char_count > 115 else 46)
@@ -357,6 +438,7 @@ def render_all_overlays(
     engine: str = "auto",
     width: int = VIDEO_WIDTH,
     height: int = VIDEO_HEIGHT,
+    top_banner_text: str = "",
 ) -> list[Path]:
     """Render transparent 1080x1920 PNG overlays for all 5 scenes."""
     font_path = discover_myanmar_font(fonts_dir=fonts_dir, explicit_font=explicit_font)
@@ -388,6 +470,7 @@ def render_all_overlays(
             font_path=font_path,
             width=width,
             height=height,
+            top_banner_text=top_banner_text,
         )
     if chosen == "pillow":
         return _render_overlays_pillow_raqm(
@@ -397,6 +480,7 @@ def render_all_overlays(
             font_path=font_path,
             width=width,
             height=height,
+            top_banner_text=top_banner_text,
         )
 
     raise ValueError(f"Unsupported overlay engine: {engine}. Choose 'auto', 'playwright', or 'pillow'.")

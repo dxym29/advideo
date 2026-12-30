@@ -37,6 +37,7 @@ from src.config import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_NARA_VOICES,
     DEFAULT_BGM_VOLUME,
+    DEFAULT_TOP_BANNER_TEXT,
     DEFAULT_TTS_ENGINE,
     DEFAULT_TTS_VOICE,
     DEFAULT_WATERMARK_TEXT,
@@ -229,6 +230,12 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
         tts_voice = str(payload.get("voice") or config.tts_voice).strip()
         tts_rate = str(payload.get("rate") or config.tts_rate).strip()
         watermark = str(payload.get("watermark") or config.watermark_text).strip() or DEFAULT_WATERMARK_TEXT
+        show_top_banner = bool(payload.get("show_top_banner", False))
+        top_banner_text = (
+            str(payload.get("top_banner_text") or DEFAULT_TOP_BANNER_TEXT).strip()
+            if show_top_banner
+            else ""
+        )
         video_engine = str(payload.get("video_engine") or "auto").strip().lower()
         overlay_engine = str(payload.get("overlay_engine") or "auto").strip().lower()
         use_bgm = bool(payload.get("use_bgm", True))
@@ -283,6 +290,7 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
             engine=overlay_engine,
             width=config.width,
             height=config.height,
+            top_banner_text=top_banner_text,
         )
 
         # Step 3: Compose Final MP4
@@ -458,6 +466,7 @@ def _build_handler(config: PipelineConfig):
                         "edge_voices": list(AVAILABLE_EDGE_VOICES),
                         "nara_dir_default": str(config.nara_model_dir),
                         "watermark_default": config.watermark_text or DEFAULT_WATERMARK_TEXT,
+                        "top_banner_default": DEFAULT_TOP_BANNER_TEXT,
                         "bgm_volume_default": config.bgm_volume,
                         "zoom_strength_default": config.zoom_strength,
                         "active_bgm_name": active_bgm.name if active_bgm else "Auto Cinematic BGM (Built-in)",

@@ -195,8 +195,18 @@ class TestOfflinePipeline(unittest.TestCase):
         self.assertIn("သွေးနီဓားဝိညာဉ် နိုးထလာပြီ။", html_doc)
         self.assertIn("MMNOVELCOMIC.COM", html_doc)
         self.assertIn("#FF1E2D", html_doc)
+        self.assertNotIn("အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ", html_doc)
         if font is not None:
             self.assertIn("@font-face", html_doc)
+
+        html_with_banner = build_overlay_html(
+            subtitle_text="သွေးနီဓားဝိညာဉ် နိုးထလာပြီ။",
+            watermark_text="MMNOVELCOMIC.COM",
+            font_path=font,
+            top_banner_text="အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ",
+        )
+        self.assertIn("အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ", html_with_banner)
+        self.assertIn("top-banner-wrap", html_with_banner)
 
     def test_ffmpeg_video_composition_with_bgm(self) -> None:
         ffmpeg = shutil.which("ffmpeg")
