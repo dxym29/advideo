@@ -30,6 +30,53 @@ from src.video_composer import SceneAsset, compose_promo_video
 
 
 class TestOfflinePipeline(unittest.TestCase):
+    def test_single_line_subtitle_splitting_and_intro_cover(self) -> None:
+        from src.overlay_renderer import (
+            TOP_BANNER_Y,
+            build_intro_cover_composite,
+            build_intro_overlay_html,
+            compute_cue_timings,
+            split_burmese_into_lines,
+        )
+
+        # Cleared below TikTok top search bar
+        self.assertGreaterEqual(TOP_BANNER_Y, 200)
+
+        narration = (
+            "လူတိုင်းက ငါ့ကို အမှိုက်ကောင်လို့ လှောင်ပြောင်ခဲ့ကြတယ်။ "
+            "ဒါပေမဲ့ အဲဒီလပြည့်ညမှာ သွေးနီဓားဝိညာဉ် နိုးထလာတဲ့အခါ တစ်လောကလုံး တုန်လှုပ်သွားခဲ့တယ်။"
+        )
+        lines = split_burmese_into_lines(narration)
+        self.assertGreaterEqual(len(lines), 2)
+        for line in lines:
+            self.assertNotIn("\n", line)
+
+        timings = compute_cue_timings(lines, 10.0)
+        self.assertEqual(len(timings), len(lines))
+        self.assertAlmostEqual(timings[0][1], 0.0, places=3)
+        self.assertAlmostEqual(timings[-1][2], 10.0, places=3)
+        for idx in range(1, len(timings)):
+            self.assertAlmostEqual(timings[idx][1], timings[idx - 1][2], places=3)
+
+        intro_html = build_intro_overlay_html(
+            book_title="သွေးနီဓားဝိညာဉ်",
+            hook_title="လူတိုင်းလှောင်ခဲ့တဲ့ ငါက နဂါးနက်အင်ပါယာရဲ့ သခင်ဖြစ်လာခဲ့တယ်",
+            top_banner_text="အခမဲ့ အစအဆုံး ဖတ်လို့ရပါပြီ",
+        )
+        self.assertIn("သွေးနီဓားဝိညာဉ်", intro_html)
+        self.assertIn("လူတိုင်းလှောင်ခဲ့တဲ့ ငါက နဂါးနက်အင်ပါယာရဲ့ သခင်ဖြစ်လာခဲ့တယ်", intro_html)
+        self.assertIn(f"top: {TOP_BANNER_Y}px", intro_html)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            cov_src = tmp_dir / "raw_cover.png"
+            cov_out = tmp_dir / "intro_composite.jpg"
+            Image.new("RGB", (600, 900), (140, 25, 45)).save(cov_src)
+            build_intro_cover_composite(cov_src, cov_out)
+            self.assertTrue(cov_out.is_file())
+            with Image.open(cov_out) as img:
+                self.assertEqual(img.size, (1080, 1920))
+
     def test_auto_bgm_generator(self) -> None:
         from src.bgm_generator import ensure_default_bgm
 

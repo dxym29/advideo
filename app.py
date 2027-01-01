@@ -55,13 +55,19 @@ from src.config import (
 )
 from src.bgm_generator import ensure_default_bgm
 from src.input_loader import NovelInput
-from src.overlay_renderer import render_all_overlays
+from src.overlay_renderer import (
+    build_intro_cover_composite,
+    render_intro_cover_overlay,
+    render_timed_scene_overlays,
+)
 from src.script_generator import PromoScript, Scene, generate_promo_script, load_promo_script
 from src.tts_generator import generate_all_scene_audio
-from src.video_composer import SceneAsset, compose_promo_video
+from src.video_composer import SceneAsset, TimedOverlay, compose_promo_video
 
 UI_HTML_PATH = PROJECT_ROOT / "src" / "ui" / "index.html"
 UPLOADED_BGM_NAME = "bgm_uploaded.mp3"
+COVER_IMAGE_NAME = "cover.jpg"
+DEFAULT_INTRO_DURATION = 2.0
 
 
 def _configure_console_utf8() -> None:
@@ -172,6 +178,22 @@ def _save_uploaded_scene_image(config: PipelineConfig, scene_number: int, data_u
     return target_path
 
 
+def _save_uploaded_cover_image(config: PipelineConfig, data_url: str) -> Path:
+    """Validate and save the uploaded book cover image (preserving its aspect ratio for framed intro layout)."""
+    _, raw_bytes = _decode_data_url(data_url)
+    if len(raw_bytes) < 200:
+        raise ValueError("Uploaded book cover image is empty or invalid.")
+
+    config.ensure_dirs()
+    target_path = config.images_dir / COVER_IMAGE_NAME
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        img.load()
+        rgb = img.convert("RGB")
+        rgb.thumbnail((1400, 2000), Image.Resampling.LANCZOS)
+        rgb.save(target_path, format="JPEG", quality=95)
+    return target_path
+
+
 def _find_active_bgm(config: PipelineConfig, allow_auto: bool = False) -> Path | None:
     uploaded = config.output_dir / UPLOADED_BGM_NAME
     if uploaded.is_file():
@@ -207,7 +229,8 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
             )
 
         title = str(payload.get("title") or "Webnovel Recap Ad").strip() or "Webnovel Recap Ad"
-        script = PromoScript(title=title, scenes=scenes)
+        hook_title = str(payload.get("hook_title") or "").strip()
+        script = PromoScript(title=title, hook_title=hook_title, scenes=scenes)
         config.ensure_dirs()
         config.script_json_path.write_text(
             json.dumps(script.model_dump(), ensure_ascii=False, indent=2),
@@ -275,14 +298,16 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
             f"TTS complete: {total_dur:.2f}s total",
         )
 
-        # Step 2: Transparent PNG Subtitles + Red Watermark
+        # Step 2: Single-line timed Burmese subtitles + optional 2s book-cover intro overlay
         RENDER_STATE.update(
-            "မြန်မာစာတန်းထိုး နှင့် Watermark PNG များ ထုတ်နေပါသည်...",
+            "မြန်မာစာတန်းထိုး (တစ်ကြောင်းချင်း) နှင့် Watermark PNG များ ထုတ်နေပါသည်...",
             62,
-            f"Rendering 5 transparent 1080x1920 overlays (watermark: {watermark})...",
+            f"Rendering single-line timed overlays (watermark: {watermark})...",
         )
-        overlay_paths = render_all_overlays(
+        scene_durations = [a.duration for a in audio_items]
+        cues_by_scene = render_timed_scene_overlays(
             scenes=script.scenes,
+            scene_durations=scene_durations,
             output_dir=config.overlays_dir,
             watermark_text=watermark,
             fonts_dir=config.fonts_dir,
@@ -293,17 +318,65 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
             top_banner_text=top_banner_text,
         )
 
-        # Step 3: Compose Final MP4
-        assets = [
-            SceneAsset(
-                scene_number=sc.scene_number,
-                image_path=img_path,
-                overlay_path=ov_path,
-                audio_path=aud.audio_path,
-                duration=aud.duration,
+        assets: list[SceneAsset] = []
+        intro_dur = 0.0
+        cover_path = config.images_dir / COVER_IMAGE_NAME
+        if cover_path.is_file():
+            try:
+                intro_dur = max(1.0, min(5.0, float(payload.get("intro_duration", DEFAULT_INTRO_DURATION))))
+            except (TypeError, ValueError):
+                intro_dur = DEFAULT_INTRO_DURATION
+
+            RENDER_STATE.update(
+                f"စာအုပ် Cover Intro ({intro_dur:.1f}s) ဖန်တီးနေပါသည်...",
+                70,
+                f"Building {intro_dur:.1f}s book cover intro card (hook: {hook_title or title})...",
             )
-            for sc, img_path, ov_path, aud in zip(script.scenes, image_paths, overlay_paths, audio_items)
-        ]
+            intro_bg = build_intro_cover_composite(
+                cover_image_path=cover_path,
+                output_path=config.images_dir / "intro_composite.jpg",
+                width=config.width,
+                height=config.height,
+            )
+            intro_ov = render_intro_cover_overlay(
+                output_path=config.overlays_dir / "intro_overlay.png",
+                book_title=title,
+                hook_title=hook_title,
+                watermark_text=watermark,
+                fonts_dir=config.fonts_dir,
+                explicit_font=config.font_path,
+                engine=overlay_engine,
+                width=config.width,
+                height=config.height,
+                top_banner_text=top_banner_text,
+            )
+            assets.append(
+                SceneAsset(
+                    scene_number=0,
+                    image_path=intro_bg,
+                    duration=intro_dur,
+                    overlay_path=intro_ov,
+                    audio_path=None,
+                )
+            )
+
+        for sc, img_path, aud in zip(script.scenes, image_paths, audio_items):
+            cues = cues_by_scene.get(sc.scene_number, [])
+            timed = [
+                TimedOverlay(overlay_path=c.overlay_path, start=c.start, end=c.end)
+                for c in cues
+            ]
+            assets.append(
+                SceneAsset(
+                    scene_number=sc.scene_number,
+                    image_path=img_path,
+                    audio_path=aud.audio_path,
+                    duration=aud.duration,
+                    timed_overlays=timed,
+                )
+            )
+
+        total_dur_with_intro = total_dur + intro_dur
 
         bgm_file = _find_active_bgm(config, allow_auto=True) if use_bgm else None
         bgm_note = f" + BGM ({bgm_file.name})" if bgm_file else ""
@@ -328,7 +401,7 @@ def _run_render_worker(payload: dict[str, Any], config: PipelineConfig) -> None:
         elapsed = time.perf_counter() - started
         RENDER_STATE.complete(
             video_url=f"/media/video?t={int(time.time())}",
-            duration=total_dur,
+            duration=total_dur_with_intro,
             elapsed=elapsed,
         )
     except Exception as exc:
@@ -451,6 +524,13 @@ def _build_handler(config: PipelineConfig):
                     if img_p.is_file():
                         existing_images[str(i)] = f"/media/images/scene_{i}.jpg?t={int(img_p.stat().st_mtime)}"
 
+                has_cover = (config.images_dir / COVER_IMAGE_NAME).is_file()
+                cover_url = (
+                    f"/media/cover?t={int((config.images_dir / COVER_IMAGE_NAME).stat().st_mtime)}"
+                    if has_cover
+                    else ""
+                )
+
                 has_video = config.final_video_path.is_file()
                 video_url = (
                     f"/media/video?t={int(config.final_video_path.stat().st_mtime)}" if has_video else ""
@@ -474,6 +554,7 @@ def _build_handler(config: PipelineConfig):
                         "video_spec": f"{VIDEO_WIDTH}x{VIDEO_HEIGHT} @ {VIDEO_FPS}fps",
                         "existing_script": existing_script,
                         "existing_images": existing_images,
+                        "existing_cover_url": cover_url,
                         "existing_video_url": video_url,
                     }
                 )
@@ -481,6 +562,11 @@ def _build_handler(config: PipelineConfig):
 
             if path == "/api/job-status":
                 self._send_json(RENDER_STATE.snapshot())
+                return
+
+            if path == "/media/cover":
+                cover_path = config.images_dir / COVER_IMAGE_NAME
+                self._serve_file_with_range(cover_path, "image/jpeg")
                 return
 
             if path.startswith("/media/images/"):
@@ -533,6 +619,25 @@ def _build_handler(config: PipelineConfig):
                         save_path=config.script_json_path,
                     )
                     self._send_json({"ok": True, "script": script.model_dump()})
+                    return
+
+                if path == "/api/upload-cover":
+                    body = self._read_json_body()
+                    data_url = str(body.get("data_url", ""))
+                    saved = _save_uploaded_cover_image(config, data_url)
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "url": f"/media/cover?t={int(time.time() * 1000)}",
+                        }
+                    )
+                    return
+
+                if path == "/api/clear-cover":
+                    cover_path = config.images_dir / COVER_IMAGE_NAME
+                    if cover_path.is_file():
+                        cover_path.unlink()
+                    self._send_json({"ok": True})
                     return
 
                 if path == "/api/upload-image":

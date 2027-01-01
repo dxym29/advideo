@@ -1,4 +1,6 @@
-"""Compose the final 1080x1920 30fps H.264 promo video with Ken Burns zoom, overlays, TTS, and BGM.
+"""Compose the final 1080x1920 30fps H.264 promo video with Ken Burns zoom,
+optional 2-second book-cover intro card, single-line timed Burmese subtitles,
+narration TTS, and optional auto/custom BGM.
 
 Supports both MoviePy (v2 and v1 compatible) and direct FFmpeg composition.
 """
@@ -8,7 +10,7 @@ from __future__ import annotations
 import importlib.util
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -17,14 +19,31 @@ from src.config import DEFAULT_BGM_VOLUME, DEFAULT_ZOOM_STRENGTH, VIDEO_FPS, VID
 
 
 @dataclass
+class TimedOverlay:
+    """Single transparent PNG overlay shown between start and end seconds within a scene."""
+
+    overlay_path: Path
+    start: float
+    end: float
+
+
+@dataclass
 class SceneAsset:
-    """All media assets needed to compose a single video scene."""
+    """All media assets needed to compose a single video scene (or intro card)."""
 
     scene_number: int
     image_path: Path
-    overlay_path: Path
-    audio_path: Path
     duration: float
+    overlay_path: Path | None = None
+    audio_path: Path | None = None
+    timed_overlays: list[TimedOverlay] = field(default_factory=list)
+
+    def resolved_overlays(self) -> list[TimedOverlay]:
+        if self.timed_overlays:
+            return self.timed_overlays
+        if self.overlay_path is not None:
+            return [TimedOverlay(overlay_path=self.overlay_path, start=0.0, end=max(0.5, float(self.duration)))]
+        return []
 
 
 def _find_ffmpeg_executable() -> str | None:
@@ -56,6 +75,7 @@ def _compose_with_moviepy(
     is_v2 = False
     try:
         from moviepy import (
+            AudioClip,
             AudioFileClip,
             CompositeAudioClip,
             CompositeVideoClip,
@@ -68,6 +88,7 @@ def _compose_with_moviepy(
         is_v2 = True
     except ImportError:
         from moviepy.editor import (  # type: ignore
+            AudioClip,
             AudioFileClip,
             CompositeAudioClip,
             CompositeVideoClip,
@@ -90,7 +111,6 @@ def _compose_with_moviepy(
                     method=Image.Resampling.LANCZOS,
                 )
 
-            # Smooth sub-pixel centered Ken Burns zoom-in (1.0 -> 1.0 + zoom_strength)
             def make_zoom_frame(t: float, img: Image.Image = base_img, duration: float = dur):
                 progress = min(1.0, max(0.0, t / duration))
                 zoom = 1.0 + zoom_strength * progress
@@ -106,17 +126,29 @@ def _compose_with_moviepy(
                 return np.asarray(frame_img)
 
             bg_clip = VideoClip(make_zoom_frame, duration=dur)
-            overlay_clip = ImageClip(str(asset.overlay_path))
-            audio_clip = AudioFileClip(str(asset.audio_path))
-            open_resources.append(audio_clip)
+            layers = [bg_clip]
+
+            for ov in asset.resolved_overlays():
+                ov_dur = max(0.1, min(dur, ov.end) - max(0.0, ov.start))
+                ov_start = max(0.0, ov.start)
+                ov_clip = ImageClip(str(ov.overlay_path))
+                if is_v2:
+                    ov_clip = ov_clip.with_start(ov_start).with_duration(ov_dur)
+                else:
+                    ov_clip = ov_clip.set_start(ov_start).set_duration(ov_dur)
+                layers.append(ov_clip)
+
+            if asset.audio_path and asset.audio_path.is_file():
+                audio_clip = AudioFileClip(str(asset.audio_path))
+                open_resources.append(audio_clip)
+            else:
+                audio_clip = AudioClip(lambda t: [0.0, 0.0], duration=dur, fps=44100)
 
             if is_v2:
-                overlay_clip = overlay_clip.with_duration(dur)
-                composite = CompositeVideoClip([bg_clip, overlay_clip], size=(width, height)).with_duration(dur)
+                composite = CompositeVideoClip(layers, size=(width, height)).with_duration(dur)
                 composite = composite.with_audio(audio_clip)
             else:
-                overlay_clip = overlay_clip.set_duration(dur)
-                composite = CompositeVideoClip([bg_clip, overlay_clip], size=(width, height)).set_duration(dur)
+                composite = CompositeVideoClip(layers, size=(width, height)).set_duration(dur)
                 composite = composite.set_audio(audio_clip)
 
             scene_clips.append(composite)
@@ -180,7 +212,7 @@ def _compose_with_ffmpeg(
     fps: int,
     zoom_strength: float,
 ) -> Path:
-    """Compose video directly with FFmpeg (fast Ken Burns zoompan + PNG overlay + audio + BGM)."""
+    """Compose video directly with FFmpeg (Ken Burns zoompan + timed single-line PNG overlays + audio + BGM)."""
     ffmpeg = _find_ffmpeg_executable()
     if not ffmpeg:
         raise RuntimeError("FFmpeg executable မတွေ့ပါ။ FFmpeg သို့မဟုတ် MoviePy ကို install လုပ်ပေးပါ။")
@@ -194,23 +226,20 @@ def _compose_with_ffmpeg(
     upscale_w = width * 2
     upscale_h = height * 2
     total_duration = 0.0
+    next_input_idx = 0
 
-    # Input stream layout: for each scene i -> (3*i = image, 3*i+1 = overlay PNG, 3*i+2 = MP3 audio)
     for idx, asset in enumerate(assets):
         dur = max(0.5, float(asset.duration))
         n_frames = max(1, round(dur * fps))
         exact_dur = n_frames / fps
         total_duration += exact_dur
 
+        # Background image stream
+        img_idx = next_input_idx
         cmd.extend(["-i", str(asset.image_path)])
-        cmd.extend(["-i", str(asset.overlay_path)])
-        cmd.extend(["-i", str(asset.audio_path)])
+        next_input_idx += 1
 
-        img_idx = idx * 3
-        ov_idx = idx * 3 + 1
-        aud_idx = idx * 3 + 2
-
-        # Smooth centered Ken Burns zoom-in from 1.0 to 1.0 + zoom_strength
+        # Smooth centered Ken Burns zoom-in
         denom = max(1, n_frames - 1)
         filter_parts.append(
             f"[{img_idx}:v]"
@@ -218,18 +247,45 @@ def _compose_with_ffmpeg(
             f"crop={upscale_w}:{upscale_h},"
             f"zoompan=z='1+{zoom_strength:.4f}*(on/{denom})':"
             f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            f"d={n_frames}:s={width}x{height}:fps={fps},format=rgba[bg{idx}]"
+            f"d={n_frames}:s={width}x{height}:fps={fps},format=rgba[s{idx}_l0]"
         )
-        filter_parts.append(
-            f"[{ov_idx}:v]scale={width}:{height},format=rgba[ov{idx}]"
-        )
-        filter_parts.append(
-            f"[bg{idx}][ov{idx}]overlay=0:0:format=auto,format=yuv420p,setsar=1[v{idx}]"
-        )
-        filter_parts.append(
-            f"[{aud_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"apad,atrim=0:{exact_dur:.6f},asetpts=PTS-STARTPTS[a{idx}]"
-        )
+
+        # Chain timed single-line subtitle PNG overlays
+        overlays = asset.resolved_overlays()
+        cur_label = f"s{idx}_l0"
+        for ov_num, ov in enumerate(overlays, start=1):
+            ov_idx = next_input_idx
+            cmd.extend(["-loop", "1", "-t", f"{exact_dur:.6f}", "-i", str(ov.overlay_path)])
+            next_input_idx += 1
+
+            ov_label = f"s{idx}_ov{ov_num}"
+            next_label = f"s{idx}_l{ov_num}"
+            t_start = max(0.0, ov.start)
+            t_end = min(exact_dur, ov.end)
+            filter_parts.append(f"[{ov_idx}:v]scale={width}:{height},format=rgba[{ov_label}]")
+            filter_parts.append(
+                f"[{cur_label}][{ov_label}]overlay=0:0:format=auto:"
+                f"enable='between(t,{t_start:.4f},{t_end:.4f})'[{next_label}]"
+            )
+            cur_label = next_label
+
+        filter_parts.append(f"[{cur_label}]format=yuv420p,setsar=1[v{idx}]")
+
+        # Audio stream (real narration or silent stereo for the 2-second intro card)
+        if asset.audio_path and asset.audio_path.is_file():
+            aud_idx = next_input_idx
+            cmd.extend(["-i", str(asset.audio_path)])
+            next_input_idx += 1
+            filter_parts.append(
+                f"[{aud_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                f"apad,atrim=0:{exact_dur:.6f},asetpts=PTS-STARTPTS[a{idx}]"
+            )
+        else:
+            filter_parts.append(
+                f"anullsrc=r=44100:cl=stereo,atrim=0:{exact_dur:.6f},"
+                f"aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{idx}]"
+            )
+
         concat_inputs.append(f"[v{idx}][a{idx}]")
 
     n_scenes = len(assets)
@@ -238,8 +294,9 @@ def _compose_with_ffmpeg(
     has_bgm = bool(bgm_path and bgm_path.is_file())
     if has_bgm and bgm_path is not None:
         print(f"  Mixing background music ({bgm_path.name}, volume={bgm_volume:.2f})...")
-        bgm_idx = n_scenes * 3
+        bgm_idx = next_input_idx
         cmd.extend(["-stream_loop", "-1", "-i", str(bgm_path)])
+        next_input_idx += 1
         fade_dur = min(1.5, total_duration * 0.25)
         fade_start = max(0.0, total_duration - fade_dur)
         filter_parts.append(
@@ -302,7 +359,7 @@ def compose_promo_video(
     zoom_strength: float = DEFAULT_ZOOM_STRENGTH,
     engine: str = "auto",
 ) -> Path:
-    """Compose all 5 scenes into the final 9:16 H.264 30fps MP4 promo video."""
+    """Compose intro + all 5 scenes into the final 9:16 H.264 30fps MP4 promo video."""
     if not assets:
         raise ValueError("No scene assets provided for video composition.")
 

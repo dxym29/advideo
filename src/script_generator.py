@@ -52,7 +52,15 @@ class PromoScript(BaseModel):
     title: str = Field(
         ...,
         min_length=1,
-        description="Short catchy Burmese title or hook for this novel promo.",
+        description="The novel's actual book title in Burmese (စာအုပ် title, separate from hook_title).",
+    )
+    hook_title: str = Field(
+        default="",
+        description=(
+            "A short, explosive, scroll-stopping Burmese hook title (6-14 words) derived from "
+            "Synopsis and Chapter 1 to show on the 2-second intro card BEFORE Scene 1. "
+            "Must be SEPARATE from the book title — focus on conflict, twist, or shock value."
+        ),
     )
     scenes: list[Scene] = Field(
         ...,
@@ -65,6 +73,10 @@ class PromoScript(BaseModel):
 SYSTEM_INSTRUCTION = """You are an expert Burmese webnovel promo scriptwriter and Anime/Manhwa visual art director.
 
 Your task is to turn a Burmese novel's Synopsis and Chapter 1 into an irresistible 5-scene vertical 9:16 webnovel recap ad video script (for TikTok / Facebook Reels / YouTube Shorts) with a total spoken duration of approximately 50 seconds (5 scenes × ~10 seconds each).
+
+CRITICAL TITLE & HOOK RULE:
+- `title`: The novel's own book title (စာအုပ် title) in Burmese.
+- `hook_title`: A SEPARATE, punchy, scroll-stopping Burmese hook headline (6–14 words, no emojis, no quotes) inspired by Synopsis & Chapter 1, shown during the 2-second book-cover intro BEFORE Scene 1 starts. Do NOT just repeat `title` here.
 
 CRITICAL VOICE & PERSPECTIVE RULE:
 - Write EVERY scene's `burmese_narration` strictly in **FIRST-PERSON PROTAGONIST POV** (ဇာတ်လိုက်ကိုယ်တိုင် ပြန်ပြောနေသည့် ပုံစံ).
@@ -136,7 +148,9 @@ def generate_promo_script(
 
     user_prompt = (
         "အောက်ပါ ဝတ္ထုအကျဉ်းချုပ် (Synopsis) နှင့် အခန်း (၁) (Chapter 1) ကို အခြေခံ၍ "
-        "**ဇာတ်လိုက်ကိုယ်တိုင် ပြန်ပြောပြနေသည့် First-Person POV ပုံစံ** (ဥပမာ - ကျွန်တော် / ကျွန်မ / ငါ၊ ဇာတ်လိုက်နဲ့ ကိုက်ညီသော အသုံးအနှုန်းတစ်မျိုးတည်းကို ၅ ခန်းလုံး တစ်သမတ်တည်းသုံးပါ) ဖြင့် "
+        "1) `title`: စာအုပ်အမည် (Book Title) သပ်သပ်၊ "
+        "2) `hook_title`: ပထမ ၂ စက္ကန့် စာအုပ် cover intro တွင် ပြမည့် ဆွဲဆောင်မှုပြင်းထန်သော Hook Title သပ်သပ် (title နှင့် မတူရပါ)၊ "
+        "3) **ဇာတ်လိုက်ကိုယ်တိုင် ပြန်ပြောပြနေသည့် First-Person POV ပုံစံ** (ဥပမာ - ကျွန်တော် / ကျွန်မ / ငါ၊ ဇာတ်လိုက်နဲ့ ကိုက်ညီသော အသုံးအနှုန်းတစ်မျိုးတည်းကို ၅ ခန်းလုံး တစ်သမတ်တည်းသုံးပါ) ဖြင့် "
         "စက္ကန့် ၅၀ စာ Webnovel Ad Recap Script (၁၀ စက္ကန့်စီ ၅ ပိုင်း / Scene ၅ ခု) နှင့် "
         "Anime/Manhwa Fantasy Image Prompt ၅ ခုကို JSON ပုံစံဖြင့် ဖန်တီးပေးပါ။\n\n"
         f"=== SYNOPSIS ===\n{novel.synopsis}\n\n"
@@ -197,7 +211,12 @@ def generate_promo_script(
         )
         for idx, scene in enumerate(scenes_sorted, start=1)
     ]
-    script = PromoScript(title=script.title.strip(), scenes=normalized_scenes)
+    hook_title_clean = _sanitize_narration(script.hook_title) if script.hook_title else ""
+    script = PromoScript(
+        title=script.title.strip(),
+        hook_title=hook_title_clean,
+        scenes=normalized_scenes,
+    )
 
     if save_path is not None:
         save_path.parent.mkdir(parents=True, exist_ok=True)

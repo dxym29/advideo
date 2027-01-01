@@ -494,9 +494,27 @@
         </div>
       </div>
 
-      <div class="field" style="margin-bottom: 14px;">
-        <label for="titleInput">Recap Title / Hook (Optional)</label>
-        <input type="text" id="titleInput" placeholder="ဥပမာ - သွေးနီဓားဝိညာဉ်" />
+      <div class="scene-card" style="margin-bottom: 18px; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.05);">
+        <div>
+          <div class="scene-meta">
+            <span class="scene-pill" style="background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.5);">Intro Card · ပထမ 2 စက္ကန့် (Cover + Hook)</span>
+            <span class="muted">Optional — Cover ပုံထည့်ထားမှ ပေါ်ပါမယ်</span>
+          </div>
+          <label for="titleInput">စာအုပ် Title (Book Title)</label>
+          <input type="text" id="titleInput" placeholder="ဥပမာ - သွေးနီဓားဝိညာဉ်" style="margin-bottom: 12px;" />
+          <label for="hookTitleInput">Hook Title (AI ထုတ်ပေးထားသော အဖွင့် ၂ စက္ကန့် စာသား)</label>
+          <textarea id="hookTitleInput" class="scene-textarea" style="min-height: 76px; margin-bottom: 0;" placeholder="AI က Synopsis နဲ့ Chapter 1 ကြည့်ပြီး သပ်သပ် ထုတ်ပေးမယ့် Hook Title..."></textarea>
+        </div>
+        <div>
+          <div class="upload-slot" id="coverSlot" style="max-width: 190px;">
+            <div class="overlay-label" id="coverSlotLabel"><strong>+ စာအုပ် Cover ပုံ</strong><br/><span style="font-size:0.74rem;">Click or Drag & Drop</span></div>
+            <input type="file" id="coverFileInput" accept="image/*" hidden />
+          </div>
+          <div style="display:flex; justify-content:center; align-items:center; gap:6px; margin-top:6px;">
+            <span class="upload-status" id="coverStatus" style="margin-top:0;">Optional (Cover မရှိလည်း ရ)</span>
+            <button class="btn btn-secondary btn-sm" id="btnClearCover" type="button" style="padding:2px 8px; font-size:0.72rem; display:none;">✕</button>
+          </div>
+        </div>
       </div>
 
       <div class="scene-list" id="sceneList"></div>
@@ -605,6 +623,8 @@
     let state = {
       config: null,
       title: "",
+      hook_title: "",
+      cover_url: "",
       scenes: Array.from({ length: 5 }, (_, i) => ({
         scene_number: i + 1,
         burmese_narration: "",
@@ -767,6 +787,50 @@
       }
     }
 
+    function renderCoverSlot() {
+      const slot = $("coverSlot");
+      const existingImg = slot.querySelector("img");
+      if (existingImg) existingImg.remove();
+
+      if (state.cover_url) {
+        slot.classList.add("has-image");
+        const img = document.createElement("img");
+        img.src = state.cover_url;
+        img.alt = "Book Cover";
+        slot.prepend(img);
+        $("coverSlotLabel").textContent = "Cover ပြောင်းရန် နှိပ်ပါ";
+        $("coverStatus").textContent = "✅ Intro Cover အဆင်သင့်";
+        $("coverStatus").className = "upload-status done";
+        $("btnClearCover").style.display = "inline-flex";
+      } else {
+        slot.classList.remove("has-image");
+        $("coverSlotLabel").innerHTML = '<strong>+ စာအုပ် Cover ပုံ</strong><br/><span style="font-size:0.74rem;">Click or Drag & Drop</span>';
+        $("coverStatus").textContent = "Optional (Cover မရှိလည်း ရ)";
+        $("coverStatus").className = "upload-status";
+        $("btnClearCover").style.display = "none";
+      }
+    }
+
+    async function uploadCoverImage(file) {
+      clearAlert("step2Alert");
+      $("coverStatus").textContent = "Uploading...";
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        const res = await fetch("/api/upload-cover", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data_url: dataUrl, filename: file.name })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Cover upload failed");
+        state.cover_url = data.url;
+        renderCoverSlot();
+      } catch (err) {
+        showAlert("step2Alert", `Cover ပုံထည့်မရပါ: ${err.message}`, "error");
+        $("coverStatus").textContent = "❌ Upload error";
+      }
+    }
+
     async function handleGenerateScript() {
       clearAlert("step1Alert");
       const synopsis = $("synopsisInput").value.trim();
@@ -791,8 +855,10 @@
         if (!res.ok) throw new Error(data.error || "Script generation failed");
 
         state.title = data.script.title || "";
+        state.hook_title = data.script.hook_title || "";
         state.scenes = data.script.scenes || [];
         $("titleInput").value = state.title;
+        $("hookTitleInput").value = state.hook_title;
         renderSceneCards();
         showAlert("step1Alert", "✅ 50s Recap Script နဲ့ Prompt ၅ ခု ထွက်လာပါပြီ။ အောက်မှာ Prompt copy ကူးပြီး ပုံ ၅ ပုံ ပြန်ထည့်ပေးပါ။", "success");
         $("step2Section").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -814,6 +880,8 @@
 
       const payload = {
         title: $("titleInput").value.trim() || "Webnovel Recap Ad",
+        hook_title: $("hookTitleInput").value.trim(),
+        intro_duration: 2.0,
         scenes: state.scenes,
         tts_engine: $("ttsEngineSelect").value,
         voice: $("voiceSelect").value,
@@ -919,9 +987,13 @@
 
       if (cfg.existing_script && Array.isArray(cfg.existing_script.scenes)) {
         state.title = cfg.existing_script.title || "";
+        state.hook_title = cfg.existing_script.hook_title || "";
         state.scenes = cfg.existing_script.scenes;
         $("titleInput").value = state.title;
+        $("hookTitleInput").value = state.hook_title;
       }
+      state.cover_url = cfg.existing_cover_url || "";
+      renderCoverSlot();
       state.images = cfg.existing_images || {};
       renderSceneCards();
 
@@ -933,6 +1005,25 @@
     $("btnGenerateScript").addEventListener("click", handleGenerateScript);
     $("btnRenderVideo").addEventListener("click", handleRenderVideo);
     $("ttsEngineSelect").addEventListener("change", populateVoices);
+
+    $("coverSlot").addEventListener("click", () => $("coverFileInput").click());
+    $("coverFileInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) uploadCoverImage(e.target.files[0]);
+      e.target.value = "";
+    });
+    $("coverSlot").addEventListener("dragover", (e) => { e.preventDefault(); $("coverSlot").classList.add("dragover"); });
+    $("coverSlot").addEventListener("dragleave", () => $("coverSlot").classList.remove("dragover"));
+    $("coverSlot").addEventListener("drop", (e) => {
+      e.preventDefault();
+      $("coverSlot").classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) uploadCoverImage(e.dataTransfer.files[0]);
+    });
+    $("btnClearCover").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await fetch("/api/clear-cover", { method: "POST" });
+      state.cover_url = "";
+      renderCoverSlot();
+    });
 
     $("btnCopyAllPrompts").addEventListener("click", async () => {
       const combined = state.scenes
